@@ -30,7 +30,7 @@ public sealed class CatalogTests
         using var fixture = new CatalogFixture();
         await File.WriteAllTextAsync(fixture.Workspace.PathFor("data/rustproxy.db"), "sentinel");
         using var archive = TestWorkspace.Package("rustproxy.db", "malicious");
-        var action = () => fixture.Catalog.ImportAsync(archive, "fixture.rpk", TestWorkspace.Administrator);
+        var action = () => fixture.Catalog.ImportAsync(archive, "fixture.rpk", fixture.Administrator);
         await action.Should().ThrowAsync<InvalidDataException>();
         (await File.ReadAllTextAsync(fixture.Workspace.PathFor("data/rustproxy.db"))).Should().Be("sentinel");
     }
@@ -41,8 +41,8 @@ public sealed class CatalogTests
         using var fixture = new CatalogFixture();
         using var first = TestWorkspace.Package("cargo/index/a", "one");
         using var second = TestWorkspace.Package("cargo/index/b", "two");
-        var imported = await fixture.Catalog.ImportAsync(first, "a.rpk", TestWorkspace.Administrator);
-        await fixture.Catalog.ImportAsync(second, "b.rpk", TestWorkspace.Administrator);
+        var imported = await fixture.Catalog.ImportAsync(first, "a.rpk", fixture.Administrator);
+        await fixture.Catalog.ImportAsync(second, "b.rpk", fixture.Administrator);
         (await fixture.Catalog.FindPackageFileAsync(imported.Id, "rustproxy.db")).Should().BeNull();
         (await fixture.Catalog.FindPackageFileAsync(imported.Id, "cargo/index/b")).Should().BeNull();
         (await fixture.Catalog.FindPackageFileAsync(imported.Id, "../metadata/private")).Should().BeNull();
@@ -55,10 +55,10 @@ public sealed class CatalogTests
         using var fixture = new CatalogFixture();
         (await fixture.Catalog.FindSourceFileAsync("cargo", "index/a")).Should().BeNull();
         using var first = TestWorkspace.Package("cargo/index/a", "one");
-        var original = await fixture.Catalog.ImportAsync(first, "a.rpk", TestWorkspace.Administrator);
+        var original = await fixture.Catalog.ImportAsync(first, "a.rpk", fixture.Administrator);
         (await fixture.Catalog.FindSourceFileAsync("cargo", "index/a")).Should().NotBeNull();
         using var second = TestWorkspace.Package("cargo/index/a", "two");
-        await fixture.Catalog.ImportAsync(second, "b.rpk", TestWorkspace.Administrator);
+        await fixture.Catalog.ImportAsync(second, "b.rpk", fixture.Administrator);
         var old = await fixture.Catalog.FindPackageFileAsync(original.Id, "cargo/index/a");
         var latest = await fixture.Catalog.FindSourceFileAsync("cargo", "index/a");
         (await File.ReadAllTextAsync(old!.Path)).Should().Be("one");
@@ -72,7 +72,7 @@ public sealed class CatalogTests
     {
         using var fixture = new CatalogFixture();
         using var archive = TestWorkspace.Package();
-        var imported = await fixture.Catalog.ImportAsync(archive, "nullable.rpk", TestWorkspace.Administrator);
+        var imported = await fixture.Catalog.ImportAsync(archive, "nullable.rpk", fixture.Administrator);
         (await fixture.Catalog.FindAsync(imported.Id))!.Source.Should().BeNull();
         (await fixture.Catalog.GetOverviewAsync()).FileCount.Should().Be(1);
         (await fixture.Catalog.GetFilesAsync(imported.Id, 0, 10)).Should().ContainSingle();
@@ -86,8 +86,8 @@ public sealed class CatalogTests
         using var first = TestWorkspace.Package("cargo/index/first", "one");
         using var second = TestWorkspace.Package("cargo/index/second", "two");
         var results = await Task.WhenAll(
-            fixture.Catalog.ImportAsync(first, "first.rpk", TestWorkspace.Administrator),
-            fixture.Catalog.ImportAsync(second, "second.rpk", TestWorkspace.Administrator));
+            fixture.Catalog.ImportAsync(first, "first.rpk", fixture.Administrator),
+            fixture.Catalog.ImportAsync(second, "second.rpk", fixture.Administrator));
         (await fixture.Catalog.CountFilesAsync(results[0].Id)).Should().Be(1);
         (await fixture.Catalog.CountFilesAsync(results[1].Id)).Should().Be(1);
         (await fixture.Catalog.FindPackageFileAsync(results[0].Id, "cargo/index/second")).Should().BeNull();
@@ -118,7 +118,7 @@ public sealed class CatalogTests
         var manifest = new PackageManifest { Name = "multi-page", Files = contents.Select(x => new PackageFile
         { Path = x.Key, Length = x.Value.Length, Sha256 = TestWorkspace.Hash(x.Value) }).ToList() };
         using var archive = TestWorkspace.Package(manifest, contents);
-        var imported = await fixture.Catalog.ImportAsync(archive, "many.rpk", TestWorkspace.Administrator);
+        var imported = await fixture.Catalog.ImportAsync(archive, "many.rpk", fixture.Administrator);
         (await fixture.Catalog.CountFilesAsync(imported.Id)).Should().Be(510);
         (await fixture.Catalog.GetFilesAsync(imported.Id, 500, 20)).Should().HaveCount(10);
         (await fixture.Catalog.AuditAsync(default)).Should().Be(0);
@@ -129,7 +129,7 @@ public sealed class CatalogTests
         }
         (await fixture.Catalog.AuditAsync(default)).Should().Be(3);
         archive.Position = 0;
-        await fixture.Catalog.ImportAsync(archive, "repair.rpk", TestWorkspace.Administrator);
+        await fixture.Catalog.ImportAsync(archive, "repair.rpk", fixture.Administrator);
         fixture.Catalog.AuditFailures.Should().Be(0);
         (await fixture.Catalog.AuditAsync(default)).Should().Be(0);
         (await fixture.Catalog.FindAsync(imported.Id))!.Files.Should().HaveCount(510);
@@ -140,7 +140,7 @@ public sealed class CatalogTests
     {
         using var fixture = new CatalogFixture();
         using var archive = TestWorkspace.Package(content: "original");
-        var original = await fixture.Catalog.ImportAsync(archive, "fixture.rpk", TestWorkspace.Administrator);
+        var original = await fixture.Catalog.ImportAsync(archive, "fixture.rpk", fixture.Administrator);
         (await fixture.Catalog.AuditAsync(default)).Should().Be(0);
         var stored = await fixture.Catalog.FindPackageFileAsync(original.Id, "cargo/index/example");
         await File.WriteAllTextAsync(stored!.Path, "tampered");
@@ -148,7 +148,7 @@ public sealed class CatalogTests
         (await fixture.Catalog.FindPackageFileAsync(original.Id, "cargo/index/example")).Should().BeNull();
         fixture.Catalog.AuditFailures.Should().Be(1);
         archive.Position = 0;
-        await fixture.Catalog.ImportAsync(archive, "repair.rpk", TestWorkspace.Administrator);
+        await fixture.Catalog.ImportAsync(archive, "repair.rpk", fixture.Administrator);
         fixture.Catalog.AuditFailures.Should().Be(0);
         stored = await fixture.Catalog.FindPackageFileAsync(original.Id, "cargo/index/example");
         (await File.ReadAllTextAsync(stored!.Path)).Should().Be("original");
@@ -160,7 +160,7 @@ public sealed class CatalogTests
     {
         using var fixture = new CatalogFixture();
         using var archive = TestWorkspace.Package(content: "original");
-        var imported = await fixture.Catalog.ImportAsync(archive, "fixture.rpk", TestWorkspace.Administrator);
+        var imported = await fixture.Catalog.ImportAsync(archive, "fixture.rpk", fixture.Administrator);
         var stored = await fixture.Catalog.FindPackageFileAsync(imported.Id, "cargo/index/example");
         var modified = File.GetLastWriteTimeUtc(stored!.Path);
         await File.WriteAllTextAsync(stored.Path, "tampered");
@@ -174,12 +174,12 @@ public sealed class CatalogTests
     {
         using var fixture = new CatalogFixture();
         using var archive = TestWorkspace.Package();
-        var imported = await fixture.Catalog.ImportAsync(archive, "fixture.rpk", TestWorkspace.Administrator);
+        var imported = await fixture.Catalog.ImportAsync(archive, "fixture.rpk", fixture.Administrator);
         var stored = await fixture.Catalog.FindPackageFileAsync(imported.Id, "cargo/index/example");
         File.Delete(stored!.Path);
         (await fixture.Catalog.AuditAsync(default)).Should().Be(1);
         archive.Position = 0;
-        await fixture.Catalog.ImportAsync(archive, "repair.rpk", TestWorkspace.Administrator);
+        await fixture.Catalog.ImportAsync(archive, "repair.rpk", fixture.Administrator);
         fixture.Catalog.AuditFailures.Should().Be(0);
         (await fixture.Catalog.FindPackageFileAsync(imported.Id, "cargo/index/example")).Should().NotBeNull();
     }
@@ -189,10 +189,10 @@ public sealed class CatalogTests
     {
         using var fixture = new CatalogFixture();
         using var original = TestWorkspace.Package(content: "retained");
-        var imported = await fixture.Catalog.ImportAsync(original, "original.rpk", TestWorkspace.Administrator);
+        var imported = await fixture.Catalog.ImportAsync(original, "original.rpk", fixture.Administrator);
         fixture.Database.Ado.ExecuteCommand("CREATE TRIGGER reject_fixture BEFORE INSERT ON Packages BEGIN SELECT RAISE(ABORT, 'fixture rejection'); END");
         using var rejected = TestWorkspace.Package(content: "unreferenced");
-        var action = () => fixture.Catalog.ImportAsync(rejected, "rejected.rpk", TestWorkspace.Administrator);
+        var action = () => fixture.Catalog.ImportAsync(rejected, "rejected.rpk", fixture.Administrator);
         await action.Should().ThrowAsync<Exception>();
         var objects = Directory.GetFiles(fixture.Workspace.PathFor("data/objects"), "*", SearchOption.AllDirectories);
         objects.Should().ContainSingle().Which.Should().EndWith(TestWorkspace.Hash("retained"));
@@ -206,7 +206,7 @@ public sealed class CatalogTests
     {
         using var fixture = new CatalogFixture();
         using var archive = TestWorkspace.Package(content: "retained");
-        var imported = await fixture.Catalog.ImportAsync(archive, "fixture.rpk", TestWorkspace.Administrator);
+        var imported = await fixture.Catalog.ImportAsync(archive, "fixture.rpk", fixture.Administrator);
         var stored = await fixture.Catalog.FindPackageFileAsync(imported.Id, "cargo/index/example");
         var old = DateTime.UtcNow.AddDays(-2);
         File.SetLastWriteTimeUtc(stored!.Path, old);
@@ -254,23 +254,21 @@ public sealed class CatalogTests
         using var archive = TestWorkspace.Package();
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            var action = () => fixture.Catalog.ImportAsync(archive, "fixture.rpk", TestWorkspace.Administrator);
+            var action = () => fixture.Catalog.ImportAsync(archive, "fixture.rpk", fixture.Administrator);
             await action.Should().ThrowAsync<InvalidDataException>();
         }
         Directory.Delete(staging);
-        await fixture.Catalog.ImportAsync(archive, "fixture.rpk", TestWorkspace.Administrator);
+        await fixture.Catalog.ImportAsync(archive, "fixture.rpk", fixture.Administrator);
         Directory.GetFileSystemEntries(outside).Should().BeEmpty();
     }
 
     [TestMethod]
     public async Task CredentialsRevokedDuringUploadCannotPublishObjectsOrMetadata()
     {
-        var configuration = new ConfigurationManager { ["Administration:ApiKey"] = TestWorkspace.AdministratorKey };
-        var access = new AdministratorAccess(configuration);
-        using var fixture = new CatalogFixture(access);
-        var actor = access.Authenticate("admin", TestWorkspace.AdministratorKey)!;
+        using var fixture = new CatalogFixture();
+        var actor = fixture.Administrator;
         using var package = TestWorkspace.Package();
-        using var upload = new CallbackReadStream(package.ToArray(), () => configuration["Administration:ApiKey"] = null);
+        using var upload = new CallbackReadStream(package.ToArray(), () => fixture.Database.Deleteable<AdministratorAccount>().ExecuteCommand());
         var action = () => fixture.Catalog.ImportAsync(upload, "revoked.rpk", actor);
         await action.Should().ThrowAsync<UnauthorizedAccessException>();
         (await fixture.Catalog.GetOverviewAsync()).FileCount.Should().Be(0);
@@ -306,10 +304,12 @@ public sealed class CatalogTests
         using var database = new SqlSugarScope(new ConnectionConfig { ConnectionString = $"Data Source={path}", DbType = DbType.Sqlite, IsAutoCloseConnection = true });
         database.CodeFirst.InitTables<PackageMetadata, PackageFileMetadata, PackageCargoDependencyMetadata, PackageToolchainMetadata>();
         DatabaseStorage.UpgradeOptionalColumns(database.CurrentConnectionConfig.ConnectionString);
-        using var catalog = new PackageCatalog(new TestEnvironment(workspace.Root), database, NullLogger<PackageCatalog>.Instance, TestWorkspace.Access);
+        var access = new AdministratorAccess(database);
+        access.Initialize();
+        using var catalog = new PackageCatalog(new TestEnvironment(workspace.Root), database, NullLogger<PackageCatalog>.Instance, access);
         (await catalog.FindAsync(1))!.Name.Should().Be("legacy");
         using var package = TestWorkspace.Package();
-        var imported = await catalog.ImportAsync(package, "new.rpk", TestWorkspace.Administrator);
+        var imported = await catalog.ImportAsync(package, "new.rpk", access.Authenticate("admin", "admin")!);
         (await catalog.FindAsync(imported.Id))!.Source.Should().BeNull();
     }
 
@@ -318,12 +318,16 @@ public sealed class CatalogTests
         public TestWorkspace Workspace { get; } = new();
         public SqlSugarScope Database { get; }
         public PackageCatalog Catalog { get; }
-        public CatalogFixture(AdministratorAccess? access = null)
+        public System.Security.Claims.ClaimsPrincipal Administrator { get; }
+        public CatalogFixture()
         {
             Directory.CreateDirectory(Workspace.PathFor("data"));
             Database = new SqlSugarScope(new ConnectionConfig { ConnectionString = $"Data Source={Workspace.PathFor("test.sqlite")}", DbType = DbType.Sqlite, IsAutoCloseConnection = true });
             Database.CodeFirst.InitTables<PackageMetadata, PackageFileMetadata, PackageCargoDependencyMetadata, PackageToolchainMetadata>();
-            Catalog = new PackageCatalog(new TestEnvironment(Workspace.Root), Database, NullLogger<PackageCatalog>.Instance, access ?? TestWorkspace.Access);
+            var access = new AdministratorAccess(Database);
+            access.Initialize();
+            Administrator = access.Authenticate("admin", "admin")!;
+            Catalog = new PackageCatalog(new TestEnvironment(Workspace.Root), Database, NullLogger<PackageCatalog>.Instance, access);
         }
         public void Dispose() { Catalog.Dispose(); Database.Dispose(); Workspace.Dispose(); }
     }

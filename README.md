@@ -40,7 +40,7 @@ Imported source files are stored as verified objects under `data/objects` relati
 
 ### Administrator access
 
-Set `Administration__ApiKey` to a randomly generated secret of at least 32 characters before enabling imports. The `/import` page prompts for HTTP Basic credentials: username `admin`, password equal to that secret. Leave the setting unset to disable administrator access. Remote administration requires HTTPS; HTTP credentials are accepted only on loopback connections. Configure TLS at the server or a trusted local reverse proxy.
+Sign in at `/import` with username `admin` and initial password `admin`. The SQLite metadata database stores the salted password hash. Remote administration requires HTTPS.
 
 `PublicBaseUrl` can specify the externally visible HTTP(S) base URL when a reverse proxy changes the origin or path prefix. The generated Cargo download URLs use this setting; otherwise they use the request origin.
 

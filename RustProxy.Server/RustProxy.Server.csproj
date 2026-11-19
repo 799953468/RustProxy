@@ -13,5 +13,6 @@
     <AssemblyName>RustProxy.Server</AssemblyName>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>false</SelfContained>
+    <Features>runtime-async=on</Features>
   </PropertyGroup>
 </Project>

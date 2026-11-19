@@ -1,8 +1,7 @@
 using RustProxy.Server.Components;
 using RustProxy.Server.Services;
-using RustProxy.Core.Storage;
 using SqlSugar;
-using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
 using RustProxy.Server.Security;
 
@@ -10,11 +9,25 @@ var builder = WebApplication.CreateBuilder(args);
 var packageLimits = builder.Configuration.GetSection("PackageLimits").Get<RustProxy.Core.Package.PackageLimits>() ?? new();
 packageLimits.Validate();
 builder.Services.AddSingleton(packageLimits);
-builder.Services.AddControllers();
+builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<AdministratorAccess>();
 builder.Services.AddMemoryCache();
-builder.Services.AddAuthentication(AdministratorAuthenticationHandler.SchemeName)
-    .AddScheme<AuthenticationSchemeOptions, AdministratorAuthenticationHandler>(AdministratorAuthenticationHandler.SchemeName, _ => { });
+builder.Services.AddAuthentication(AdministratorAccess.SchemeName)
+    .AddCookie(AdministratorAccess.SchemeName, options =>
+    {
+        options.LoginPath = "/login";
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.Events.OnValidatePrincipal = context =>
+        {
+            var access = context.HttpContext.RequestServices.GetRequiredService<AdministratorAccess>();
+            if (context.Principal is null || !AdministratorAccess.AllowsLogin(context.HttpContext) || !access.IsAuthorized(context.Principal))
+            {
+                context.RejectPrincipal();
+            }
+
+            return Task.CompletedTask;
+        };
+    });
 builder.Services.AddAuthorization(options => options.AddPolicy("Administrator", policy => policy.RequireAuthenticatedUser().RequireRole("Administrator")));
 builder.Services.AddCascadingAuthenticationState();
 using var storageLease = new PackageStorageLease(builder.Environment.ContentRootPath);
@@ -31,11 +44,13 @@ builder.Services.AddScoped<AuthenticationStateProvider, AdministratorAuthenticat
 builder.Services.AddSingleton<PackageCatalog>();
 
 var app = builder.Build();
+app.Services.GetRequiredService<AdministratorAccess>().Initialize();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
     app.UseHsts();
 }
+
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 app.UseAuthentication();
@@ -47,4 +62,6 @@ app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 app.Run();
 
 /// <summary>Application entry point exposed for integration testing.</summary>
-public partial class Program { }
+public partial class Program
+{
+}

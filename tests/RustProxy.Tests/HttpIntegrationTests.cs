@@ -16,7 +16,7 @@ namespace RustProxy.Tests;
 [TestClass]
 public sealed class HttpIntegrationTests
 {
-    private const string TestKey = TestWorkspace.AdministratorKey;
+    private const string AdministratorPassword = "admin";
 
     [TestMethod]
     public async Task AdministrationChallengesAnonymousClientsAndAcceptsConfiguredCredentials()
@@ -25,9 +25,10 @@ public sealed class HttpIntegrationTests
         await using var factory = CreateFactory(workspace.Root);
         using var client = CreateClient(factory);
         using var anonymous = await client.GetAsync("/import");
-        anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        anonymous.Headers.WwwAuthenticate.Should().Contain(x => x.Scheme == "Basic");
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes("admin:" + TestKey)));
+        anonymous.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        anonymous.Headers.Location!.AbsolutePath.Should().Be("/login");
+        using var login = await SignInAsync(client, AdministratorPassword);
+        login.Headers.Location!.OriginalString.Should().Be("/import");
         using var authenticated = await client.GetAsync("/import");
         authenticated.StatusCode.Should().Be(HttpStatusCode.OK);
     }
@@ -38,8 +39,9 @@ public sealed class HttpIntegrationTests
         using var workspace = new TestWorkspace();
         await using var factory = CreateFactory(workspace.Root);
         using var client = CreateClient(factory);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes("admin:wrong")));
-        (await client.GetAsync("/import")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        using var rejected = await SignInAsync(client, "wrong");
+        rejected.Headers.Location!.OriginalString.Should().Be("/login?failed=true");
+        (await client.GetAsync("/import")).StatusCode.Should().Be(HttpStatusCode.Redirect);
         (await client.GetAsync("/health")).StatusCode.Should().Be(HttpStatusCode.OK);
         await factory.Services.GetRequiredService<PackageCatalog>().AuditAsync(default);
         (await client.GetAsync("/health/ready")).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -53,7 +55,7 @@ public sealed class HttpIntegrationTests
         using var client = CreateClient(factory);
         var catalog = factory.Services.GetRequiredService<PackageCatalog>();
         using var package = TestWorkspace.Package("cargo/index/a", "0123456789");
-        var imported = await catalog.ImportAsync(package, "fixture.rpk", factory.Services.GetRequiredService<AdministratorAccess>().Authenticate("admin", TestKey)!);
+        var imported = await catalog.ImportAsync(package, "fixture.rpk", factory.Services.GetRequiredService<AdministratorAccess>().Authenticate("admin", AdministratorPassword)!);
         using var initial = await client.GetAsync("/cargo/index/a");
         initial.StatusCode.Should().Be(HttpStatusCode.OK);
         initial.Headers.CacheControl!.NoCache.Should().BeTrue();
@@ -83,7 +85,7 @@ public sealed class HttpIntegrationTests
         await using var factory = CreateFactory(workspace.Root);
         using var client = CreateClient(factory);
         var catalog = factory.Services.GetRequiredService<PackageCatalog>();
-        var actor = factory.Services.GetRequiredService<AdministratorAccess>().Authenticate("admin", TestKey)!;
+        var actor = factory.Services.GetRequiredService<AdministratorAccess>().Authenticate("admin", AdministratorPassword)!;
         using var package = TestWorkspace.Package(content: "original");
         var imported = await catalog.ImportAsync(package, "fixture.rpk", actor);
         await catalog.AuditAsync(default);
@@ -105,7 +107,7 @@ public sealed class HttpIntegrationTests
         await using var factory = CreateFactory(workspace.Root);
         using var client = CreateClient(factory);
         using var package = TestWorkspace.Package("cargo/index/config.json", "{\"dl\":\"/cargo/crates/{crate}/{crate}-{version}.crate\"}");
-        var imported = await factory.Services.GetRequiredService<PackageCatalog>().ImportAsync(package, "fixture.rpk", factory.Services.GetRequiredService<AdministratorAccess>().Authenticate("admin", TestKey)!);
+        var imported = await factory.Services.GetRequiredService<PackageCatalog>().ImportAsync(package, "fixture.rpk", factory.Services.GetRequiredService<AdministratorAccess>().Authenticate("admin", AdministratorPassword)!);
         var source = await client.GetStringAsync("/cargo/index/config.json");
         JsonDocument.Parse(source).RootElement.GetProperty("dl").GetString().Should().StartWith("https://localhost/cargo/crates/");
         var immutable = await client.GetStringAsync($"/packages/{imported.Id}/cargo/index/config.json");
@@ -117,8 +119,21 @@ public sealed class HttpIntegrationTests
         {
             builder.UseEnvironment("Development");
             builder.UseContentRoot(root);
-            builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Administration:ApiKey"] = TestKey }));
         });
+
+    private static async Task<HttpResponseMessage> SignInAsync(HttpClient client, string password)
+    {
+        var html = await client.GetStringAsync("/login");
+        var token = System.Text.RegularExpressions.Regex.Match(html, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""");
+        token.Success.Should().BeTrue();
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["username"] = "admin",
+            ["password"] = password,
+            ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token.Groups[1].Value)
+        });
+        return await client.PostAsync("/account/login", form);
+    }
 
     private static HttpClient CreateClient(WebApplicationFactory<global::Program> factory) => factory.CreateClient(new WebApplicationFactoryClientOptions
     { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });

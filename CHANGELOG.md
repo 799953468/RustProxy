@@ -10,7 +10,7 @@
 
 ### Release and upgrade notes
 
-- Set `Administration__ApiKey` to a secret of at least 32 characters to enable imports, and use HTTPS for remote administration.
+- Import access uses the administrator account. Remote administration requires HTTPS.
 - Back up existing data before upgrading and run one server per data directory while legacy metadata and verified files migrate into private storage.
 - Downloads contain the server and CLI for `linux-x64`, `linux-arm64`, `win-x64`, and `osx-arm64`, with SHA-256 checksum files. Install the matching .NET 11 RC3 runtime; packages are framework-dependent.
 
@@ -44,7 +44,7 @@
 
 ### Upgrade and downloads
 
-- Configure `Administration__ApiKey` with a secret of at least 32 characters to enable imports. Use the `admin` username with this secret and HTTPS for remote administration.
+- Import access uses the administrator account. Remote administration requires HTTPS.
 - Back up the deployment before upgrading. The first startup copies legacy metadata into `data/metadata/rustproxy.db` and migrates files whose stored checksums match into `data/objects`; retain the original data until migration is verified. Reimport original packages if legacy bytes were already overwritten.
 - Run one server instance per data directory. Configure `PublicBaseUrl` when a reverse proxy changes the public origin or path prefix.
 - Packages contain the server and CLI for `linux-x64`, `linux-arm64`, `win-x64`, and `osx-arm64`, with SHA-256 checksum files. Install the matching .NET 11 RC3 runtime; the packages remain framework-dependent.

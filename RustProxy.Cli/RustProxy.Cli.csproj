@@ -10,6 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>15</LangVersion>
+    <Features>runtime-async=on</Features>
   </PropertyGroup>
 
 </Project>

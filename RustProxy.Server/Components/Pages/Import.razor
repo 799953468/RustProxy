@@ -9,6 +9,8 @@
 <section class="import-layout"><div class="upload-panel"><InputFile OnChange="OnFileSelected" accept=".rpk" /><div class="upload-copy"><strong>@(selectedFile?.Name ?? "Choose an .rpk file")</strong><span>@(selectedFile is null ? "The manifest and every checksum will be verified before import." : $"{selectedFile.Size / 1024d:0.0} KB selected")</span></div><button class="button button-primary" @onclick="ImportAsync" disabled="@(selectedFile is null || importing)">@(importing ? "Importing…" : "Import package")</button></div>@if (!string.IsNullOrWhiteSpace(message)){<div class="notice @(failed ? "notice-error" : "notice-success")">@message</div>}</section>
 <section class="section-block import-notes"><div><span class="note-number">01</span><h2>What gets imported</h2><p>Cargo sparse index files, crate archives, rustup channel metadata, and component archives are kept in their original paths.</p></div><div><span class="note-number">02</span><h2>What gets checked</h2><p>The server validates the package format, rejects unsafe paths, then verifies every file against its recorded SHA-256.</p></div></section>
 
+<form method="post" action="logout"><AntiforgeryToken /><button type="submit" class="button">Sign out</button></form>
+
 @code {
     private IBrowserFile? selectedFile;
     private bool importing;

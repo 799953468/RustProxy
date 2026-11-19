@@ -1,0 +1,18 @@
+@page "/login"
+
+<PageTitle>Sign in / RustProxy</PageTitle>
+<h1>Sign in to import packages</h1>
+<form method="post" action="account/login" class="upload-panel">
+    <AntiforgeryToken />
+    <label>Username <input name="username" autocomplete="username" required /></label>
+    <label>Password <input type="password" name="password" autocomplete="current-password" required /></label>
+    @if (Failed == "true")
+    {
+        <p class="notice notice-error" role="alert">Incorrect username or password.</p>
+    }
+    <button class="button button-primary" type="submit">Sign in</button>
+</form>
+
+@code {
+    [SupplyParameterFromQuery] private string? Failed { get; set; }
+}

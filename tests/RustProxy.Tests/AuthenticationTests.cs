@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using FluentAssertions;
-using Microsoft.Extensions.Configuration;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RustProxy.Server.Entities;
 using RustProxy.Server.Security;
+using SqlSugar;
 
 namespace RustProxy.Tests;
 
@@ -10,31 +12,33 @@ namespace RustProxy.Tests;
 public sealed class AuthenticationTests
 {
     [TestMethod]
-    public void CredentialRotationAndDisablementRevokeExistingPrincipals()
+    public void StoredPasswordSurvivesInitializationAndRotationRevokesSessions()
     {
-        var configuration = new ConfigurationManager { ["Administration:ApiKey"] = TestWorkspace.AdministratorKey };
-        var access = new AdministratorAccess(configuration);
-        var principal = access.Authenticate("admin", TestWorkspace.AdministratorKey)!;
+        using var workspace = new TestWorkspace();
+        using var database = new SqlSugarScope(new ConnectionConfig
+        {
+            ConnectionString = $"Data Source={workspace.PathFor("auth.sqlite")}",
+            DbType = DbType.Sqlite,
+            IsAutoCloseConnection = true
+        });
+        var access = new AdministratorAccess(database);
+        access.Initialize();
+        var principal = access.Authenticate("admin", "admin")!;
         access.IsAuthorized(principal).Should().BeTrue();
-        configuration["Administration:ApiKey"] = new string('r', 40);
+        var account = database.Queryable<AdministratorAccount>().Single();
+        account.PasswordHash.Should().NotBe("admin");
+        account.PasswordHash = new PasswordHasher<AdministratorAccount>().HashPassword(account, "changed");
+        database.Updateable(account).ExecuteCommand();
+        access.Initialize();
         access.IsAuthorized(principal).Should().BeFalse();
-        access.Authenticate("admin", TestWorkspace.AdministratorKey).Should().BeNull();
-        principal = access.Authenticate("admin", new string('r', 40))!;
+        access.Authenticate("admin", "admin").Should().BeNull();
+        principal = access.Authenticate("admin", "changed")!;
         access.IsAuthorized(principal).Should().BeTrue();
-        configuration["Administration:ApiKey"] = null;
-        access.IsAuthorized(principal).Should().BeFalse();
-    }
-
-    [TestMethod]
-    public void AdministratorRoleAloneAndOtherProcessStampsAreInsufficient()
-    {
-        var configuration = new ConfigurationManager { ["Administration:ApiKey"] = TestWorkspace.AdministratorKey };
-        var access = new AdministratorAccess(configuration);
-        var forged = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Administrator")], AdministratorAuthenticationHandler.SchemeName));
+        new AdministratorAccess(database).IsAuthorized(principal).Should().BeFalse();
+        access.Authenticate("other", "changed").Should().BeNull();
+        var forged = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Administrator")], AdministratorAccess.SchemeName));
         access.IsAuthorized(forged).Should().BeFalse();
-        access.IsAuthorized(TestWorkspace.Administrator).Should().BeFalse();
-        access.Authenticate("another-user", TestWorkspace.AdministratorKey).Should().BeNull();
-        configuration["Administration:ApiKey"] = "short";
-        access.Authenticate("admin", "short").Should().BeNull();
+        database.Deleteable<AdministratorAccount>().ExecuteCommand();
+        access.IsAuthorized(principal).Should().BeFalse();
     }
 }
