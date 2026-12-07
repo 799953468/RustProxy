@@ -2,28 +2,58 @@
 @layout LoginLayout
 
 <PageTitle>Sign in / RustProxy</PageTitle>
+
 <section class="login-card" aria-labelledby="login-title">
     <div class="login-brand">
-        <MudIcon Icon="@Icons.Material.Filled.Layers" aria-hidden="true"/>
-        RustProxy
+        <span class="brand-mark" aria-hidden="true">
+            <MudIcon Icon="@Icons.Material.Filled.Layers" Size="Size.Small"/>
+        </span>
+        <div class="login-brand-text">
+            <strong>RustProxy</strong>
+            <span>Offline Registry Console</span>
+        </div>
     </div>
-    <h1 id="login-title">Administrator sign in</h1>
-    <form method="post" action="account/login">
+
+    <div class="login-heading">
+        <h1 id="login-title">Administrator sign in</h1>
+        <p>Sign in to manage synced Cargo crates, Rust toolchains, and offline package imports.</p>
+    </div>
+
+    <form method="post" action="account/login" class="login-form">
         <AntiforgeryToken/>
         <input type="hidden" name="returnUrl" value="@ReturnUrl"/>
-        <label for="login-user">Username</label>
-        <input id="login-user" name="username" autocomplete="username" required/>
-        <label for="login-password">Password</label>
-        <input id="login-password" type="password" name="password" autocomplete="current-password" required/>
+
+        <div class="login-field">
+            <label for="login-user">Username</label>
+            <input id="login-user" name="username" autocomplete="username" placeholder="admin" required/>
+        </div>
+
+        <div class="login-field">
+            <label for="login-password">Password</label>
+            <input id="login-password" type="password" name="password" autocomplete="current-password" placeholder="Enter administrator password" required/>
+        </div>
+
         @if (Failed == "true")
         {
-            <p class="login-error" role="alert">Incorrect username or password. Check your details and try again.</p>
+            <div class="login-error" role="alert">
+                <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Size="Size.Small"/>
+                <span>Incorrect username or password. Check your credentials and try again.</span>
+            </div>
         }
-        <button type="submit">Sign in</button>
+
+        <button type="submit" class="login-submit">Sign in</button>
     </form>
+
+    <div class="login-footnote">
+        <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small"/>
+        <span>Local administrator session · Expires after 8 hours</span>
+    </div>
 </section>
 
 @code {
-    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
-    [SupplyParameterFromQuery] private string? Failed { get; set; }
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Failed { get; set; }
 }

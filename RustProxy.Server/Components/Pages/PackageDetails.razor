@@ -4,103 +4,272 @@
 @inject RustProxy.Server.Services.PackageCatalog Catalog
 
 <PageTitle>Package @Id / RustProxy</PageTitle>
+
 @if (package is null)
 {
-    <MudStack>
-        <MudText Typo="Typo.h4" HtmlTag="h1">Source not found</MudText>
-        <p>The requested source is not in this registry.</p>
-        <MudButton Href="/">Back to sources</MudButton>
-    </MudStack>
+    <MudPaper Outlined="true" Class="state-card">
+        <div class="empty-icon" aria-hidden="true">
+            <MudIcon Icon="@Icons.Material.Filled.SearchOff" Size="Size.Large"/>
+        </div>
+        <MudText Typo="Typo.h5" HtmlTag="h1">Source not found</MudText>
+        <p>Package <code>@Id</code> does not exist in this registry.</p>
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   Href="/"
+                   StartIcon="@Icons.Material.Filled.ArrowBack">
+            Back to sources
+        </MudButton>
+    </MudPaper>
 }
 else
 {
-    <MudStack>
-        <MudButton Href="/">Sources</MudButton>
-        <span>/</span><span>Package @Id</span></MudStack>
-    <MudStack>
-        <MudStack><p>Imported source content</p>
-            <MudText Typo="Typo.h4" HtmlTag="h1">Package @Id</MudText>
-            <p>@package.CargoDependencies.Count Cargo dependencies · @package.Toolchains.Count toolchains
-                · @fileCount files</p></MudStack>
-        <MudButton Href="@($"/packages/{Id}/manifest.json")">Download manifest</MudButton>
-    </MudStack>
-    <MudStack>
-        <MudPaper Outlined="true" Class="pa-5">
-            <MudStack>
-                <MudText Typo="Typo.h6" HtmlTag="h2">Cargo dependencies</MudText>
-                <span>@cargoDependencies.Count crates</span></MudStack>
-            @if (cargoDependencies.Count == 0)
-            {
-                <p>No Cargo metadata recorded.</p>
-            }
-            else
-            {
-                <MudStack>@foreach (var dependency in cargoDependencies)
-                    {
-                        <MudStack><span>@dependency.Name</span><code>@string.Join(", ", dependency.Versions)</code>
-                        </MudStack>
-                    }
-                </MudStack>
-            }
+    <nav class="breadcrumb-bar" aria-label="Breadcrumb">
+        <a href="/" class="breadcrumb-link">Sources</a>
+        <span class="breadcrumb-sep" aria-hidden="true">/</span>
+        <span class="breadcrumb-current">Package @Id</span>
+    </nav>
+
+    <section class="page-hero">
+        <div class="page-hero-copy">
+            <span class="page-eyebrow">Imported package record</span>
+            <MudText Typo="Typo.h4" HtmlTag="h1" Class="page-title">@DisplayTitle</MudText>
+            <div class="detail-chips">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary">
+                    @package.CargoDependencies.Count Cargo dependencies
+                </MudChip>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary">
+                    @package.Toolchains.Count toolchains
+                </MudChip>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
+                    @fileCount files
+                </MudChip>
+                @if (!string.IsNullOrWhiteSpace(package.Source))
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
+                        Source: @package.Source
+                    </MudChip>
+                }
+            </div>
+        </div>
+        <div class="page-hero-actions">
+            <MudButton Color="Color.Primary"
+                       Variant="Variant.Filled"
+                       Href="@($"/packages/{Id}/manifest.json")"
+                       Target="_blank"
+                       StartIcon="@Icons.Material.Filled.Download">
+                Download manifest
+            </MudButton>
+        </div>
+    </section>
+
+    <div class="split-grid">
+        <MudPaper Outlined="true" Class="section-card">
+                <div class="section-card-head">
+                    <div>
+                        <MudText Typo="Typo.h6" HtmlTag="h2">Cargo dependencies</MudText>
+                        <MudText Typo="Typo.caption" Class="section-subcopy">
+                            Crates included in this package manifest
+                        </MudText>
+                    </div>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary">
+                        @cargoDependencies.Count crates
+                    </MudChip>
+                </div>
+
+                @if (cargoDependencies.Count == 0)
+                {
+                    <div class="empty-panel empty-panel-compact">
+                        <p>No Cargo metadata recorded for this package.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="detail-scroll-list">
+                        @foreach (var dependency in cargoDependencies)
+                        {
+                            <div class="crate-row">
+                                <span class="crate-name" title="@dependency.Name">@dependency.Name</span>
+                                <div class="crate-versions">
+                                    @foreach (var version in dependency.Versions)
+                                    {
+                                        <code class="version-tag">@version</code>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
         </MudPaper>
-        <MudPaper Outlined="true" Class="pa-5">
-            <MudStack>
-                <MudText Typo="Typo.h6" HtmlTag="h2">Toolchains</MudText>
-                <span>@package.Toolchains.Count targets</span></MudStack>
-            @foreach (var toolchain in package.Toolchains)
-            {
-                <MudStack><span><strong>@toolchain.Version</strong><small>@toolchain.Target</small></span></MudStack>
-            }
+
+        <MudPaper Outlined="true" Class="section-card">
+                <div class="section-card-head">
+                    <div>
+                        <MudText Typo="Typo.h6" HtmlTag="h2">Toolchains</MudText>
+                        <MudText Typo="Typo.caption" Class="section-subcopy">
+                            Rustup distributions bundled in this archive
+                        </MudText>
+                    </div>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary">
+                        @package.Toolchains.Count targets
+                    </MudChip>
+                </div>
+
+                @if (package.Toolchains.Count == 0)
+                {
+                    <div class="empty-panel empty-panel-compact">
+                        <p>No rustup toolchains recorded for this package.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="toolchain-list">
+                        @foreach (var toolchain in package.Toolchains)
+                        {
+                            <div class="toolchain-item toolchain-item-static">
+                                <div class="toolchain-badge" aria-hidden="true">
+                                    <MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small"/>
+                                </div>
+                                <div class="toolchain-meta">
+                                    <strong>@toolchain.Version</strong>
+                                    <code>@toolchain.Target</code>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
         </MudPaper>
-    </MudStack>
-    <MudPaper Outlined="true" Class="pa-5">
-        <MudStack>
-            <MudText Typo="Typo.h6" HtmlTag="h2">Stored source files</MudText>
-            <span>@fileCount entries</span></MudStack>
-        <MudStack>
-            <Virtualize TItem="PackageFile" ItemComparer="FileComparer.Instance" @ref="fileList"
-                        ItemsProvider="LoadFiles" Context="file" ItemSize="38">
-                <MudStack>
-                    <span>@(file.Path.StartsWith("cargo/") ? "CRG" : "RUP")</span><span>@file.Path</span><span>@FormatSize(file.Length)</span><code>@file.Sha256[..Math.Min(12, file.Sha256.Length)]…</code>
-                </MudStack>
+    </div>
+
+    <MudPaper Outlined="true" Class="section-card">
+        <div class="section-card-head">
+            <div>
+                <MudText Typo="Typo.h6" HtmlTag="h2">Stored source files</MudText>
+                <MudText Typo="Typo.caption" Class="section-subcopy">
+                    Immutable objects addressed by content SHA-256
+                </MudText>
+            </div>
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
+                @fileCount entries
+            </MudChip>
+        </div>
+
+        <div class="file-table-head" aria-hidden="true">
+            <span>Type</span>
+            <span>Path</span>
+            <span class="file-col-right">Size</span>
+            <span class="file-col-right">SHA-256</span>
+        </div>
+
+        <div class="virtual-list-box virtual-file-box">
+            <Virtualize TItem="PackageFile"
+                        ItemComparer="FileComparer.Instance"
+                        @ref="fileList"
+                        ItemsProvider="LoadFiles"
+                        Context="file"
+                        ItemSize="44">
+                <div class="file-row">
+                    <span class="file-kind @(file.Path.StartsWith("cargo/") ? "file-kind-cargo" : "file-kind-rustup")">
+                        @(file.Path.StartsWith("cargo/") ? "CRG" : "RUP")
+                    </span>
+                    <span class="file-path" title="@file.Path">@file.Path</span>
+                    <span class="file-size file-col-right">@FormatSize(file.Length)</span>
+                    <code class="file-hash file-col-right" title="@file.Sha256">
+                        @file.Sha256[..Math.Min(12, file.Sha256.Length)]…
+                    </code>
+                </div>
             </Virtualize>
-        </MudStack>
+        </div>
     </MudPaper>
 }
 
 @code {
-    [Parameter] public long Id { get; set; }
+    [Parameter]
+    public long Id { get; set; }
+
     private PackageManifest? package;
-
-    private sealed class FileComparer : IEqualityComparer<PackageFile>
-    {
-        public static readonly FileComparer Instance = new();
-        public bool Equals(PackageFile? left, PackageFile? right) => left?.Path == right?.Path && left?.Sha256 == right?.Sha256;
-        public int GetHashCode(PackageFile file) => HashCode.Combine(file.Path, file.Sha256);
-    }
-
     private int fileCount;
     private Virtualize<PackageFile>? fileList;
     private List<CargoDependencyGroup> cargoDependencies = [];
 
     private sealed record CargoDependencyGroup(string Name, List<string> Versions);
 
+    private string DisplayTitle
+    {
+        get
+        {
+            if (package is not null && !string.IsNullOrWhiteSpace(package.Name))
+            {
+                return $"{package.Name} (#{Id})";
+            }
+
+            return $"Package {Id}";
+        }
+    }
+
+    private sealed class FileComparer : IEqualityComparer<PackageFile>
+    {
+        public static readonly FileComparer Instance = new();
+
+        public bool Equals(PackageFile? left, PackageFile? right)
+        {
+            return left?.Path == right?.Path && left?.Sha256 == right?.Sha256;
+        }
+
+        public int GetHashCode(PackageFile file)
+        {
+            return HashCode.Combine(file.Path, file.Sha256);
+        }
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         package = await Catalog.FindAsync(Id, includeFiles: false);
         fileCount = await Catalog.CountFilesAsync(Id);
-        cargoDependencies = package?.CargoDependencies.GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(group => new CargoDependencyGroup(group.Key, group.Select(item => item.Version).Distinct().Order(StringComparer.Ordinal).ToList()))
-            .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList() ?? [];
-        if (fileList is not null) await fileList.RefreshDataAsync();
+
+        if (package is null)
+        {
+            cargoDependencies = [];
+        }
+        else
+        {
+            cargoDependencies = package.CargoDependencies
+                .GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(group => new CargoDependencyGroup(
+                    group.Key,
+                    group.Select(item => item.Version).Distinct().Order(StringComparer.Ordinal).ToList()))
+                .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        if (fileList is not null)
+        {
+            await fileList.RefreshDataAsync();
+        }
     }
 
     private async ValueTask<ItemsProviderResult<PackageFile>> LoadFiles(ItemsProviderRequest request)
     {
-        if (request.Count == 0) return new ItemsProviderResult<PackageFile>([], fileCount);
+        if (request.Count == 0)
+        {
+            return new ItemsProviderResult<PackageFile>([], fileCount);
+        }
+
         var files = await Catalog.GetFilesAsync(Id, request.StartIndex, Math.Min(request.Count, 500), request.CancellationToken);
         return new ItemsProviderResult<PackageFile>(files, fileCount);
     }
 
-    private static string FormatSize(long bytes) => bytes switch { < 1024 => $"{bytes} B", < 1024 * 1024 => $"{bytes / 1024d:0.0} KB", _ => $"{bytes / 1024d / 1024d:0.0} MB" };
+    private static string FormatSize(long bytes)
+    {
+        if (bytes < 1024)
+        {
+            return $"{bytes} B";
+        }
+
+        if (bytes < 1024 * 1024)
+        {
+            return $"{bytes / 1024d:0.0} KB";
+        }
+
+        return $"{bytes / 1024d / 1024d:0.0} MB";
+    }
 }

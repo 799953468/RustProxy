@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="SharpCompress" Version="0.50.7" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
     <PackageReference Include="Tomlyn" Version="2.11.1" />
   </ItemGroup>
 

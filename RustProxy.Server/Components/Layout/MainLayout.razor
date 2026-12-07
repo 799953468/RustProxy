@@ -1,42 +1,127 @@
 @inherits LayoutComponentBase
+@inject RustProxy.Server.Services.PackageCatalog Catalog
 
-<MudThemeProvider Theme="@ConsoleTheme" IsDarkMode="false"/>
+<MudThemeProvider Theme="@ConsoleTheme.Instance" @bind-IsDarkMode="isDarkMode"/>
 <MudPopoverProvider/>
 <MudDialogProvider/>
 <MudSnackbarProvider/>
+
 <MudLayout>
-    <MudAppBar Elevation="1">
-        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" aria-label="Toggle navigation"
+    <MudAppBar Elevation="0" Class="console-appbar">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                       Color="Color.Inherit"
+                       Edge="Edge.Start"
+                       aria-label="Toggle navigation"
                        OnClick="ToggleDrawer"/>
-        <MudIcon Icon="@Icons.Material.Filled.Layers" Class="mx-2" Color="Color.Inherit"/>
-        <MudText Typo="Typo.h6">RustProxy</MudText>
+        <a href="/" class="appbar-brand">
+            <span class="brand-mark" aria-hidden="true">
+                <MudIcon Icon="@Icons.Material.Filled.Layers" Size="Size.Small"/>
+            </span>
+            <span class="brand-title">RustProxy</span>
+            <span class="brand-badge">Mirror</span>
+        </a>
         <MudSpacer/>
-        <MudButton Href="/health" Target="_blank" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.MonitorHeart">
-            Service health
-        </MudButton>
+        <div class="appbar-actions">
+            <MudButton Href="/health"
+                       Target="_blank"
+                       Variant="Variant.Text"
+                       Color="Color.Inherit"
+                       Size="Size.Small"
+                       title="View service health endpoint"
+                       Class="health-button">
+                <span class="status-dot @StatusDotClass" aria-hidden="true"></span>
+                <span class="d-none d-sm-inline">@StatusLabel</span>
+            </MudButton>
+            <MudIconButton Icon="@(isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
+                           Color="Color.Inherit"
+                           Size="Size.Small"
+                           title="@(isDarkMode ? "Switch to light mode" : "Switch to dark mode")"
+                           aria-label="Toggle color theme"
+                           OnClick="ToggleDarkMode"/>
+            <AuthorizeView>
+                <Authorized>
+                    <div class="user-pill d-none d-md-inline-flex" title="Signed-in administrator">
+                        <MudIcon Icon="@Icons.Material.Filled.AdminPanelSettings" Size="Size.Small"/>
+                        <span>@(context.User.Identity?.Name ?? "admin")</span>
+                    </div>
+                    <form method="post" action="logout" class="logout-form">
+                        <AntiforgeryToken/>
+                        <MudButton ButtonType="ButtonType.Submit"
+                                   Variant="Variant.Outlined"
+                                   Color="Color.Default"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.Logout"
+                                   Class="logout-button">
+                            Sign out
+                        </MudButton>
+                    </form>
+                </Authorized>
+            </AuthorizeView>
+        </div>
     </MudAppBar>
-    <MudDrawer @bind-Open="drawerOpen" Variant="DrawerVariant.Responsive" Elevation="1">
+
+    <MudDrawer @bind-Open="drawerOpen"
+               Variant="DrawerVariant.Responsive"
+               ClipMode="DrawerClipMode.Always"
+               Elevation="0"
+               Class="console-drawer">
         <NavMenu/>
     </MudDrawer>
-    <MudMainContent>
-        <MudContainer MaxWidth="MaxWidth.Large" Class="py-8">
-            <MudStack Spacing="4">@Body</MudStack>
+
+    <MudMainContent Class="console-main">
+        <MudContainer MaxWidth="MaxWidth.Large" Class="console-container">
+            <div class="console-stack">@Body</div>
         </MudContainer>
     </MudMainContent>
 </MudLayout>
 
 @code {
-
-    private static readonly MudTheme ConsoleTheme = new()
-    {
-        LayoutProperties = new LayoutProperties { DefaultBorderRadius = "12px" }
-    };
-
     private bool drawerOpen = true;
+    private bool isDarkMode;
+
+    private string StatusLabel
+    {
+        get
+        {
+            if (Catalog.AuditFailures < 0)
+            {
+                return "Checking";
+            }
+
+            if (Catalog.AuditFailures == 0)
+            {
+                return "Healthy";
+            }
+
+            return "Degraded";
+        }
+    }
+
+    private string StatusDotClass
+    {
+        get
+        {
+            if (Catalog.AuditFailures < 0)
+            {
+                return "status-dot-checking";
+            }
+
+            if (Catalog.AuditFailures == 0)
+            {
+                return "status-dot-ready";
+            }
+
+            return "status-dot-error";
+        }
+    }
 
     private void ToggleDrawer()
     {
         drawerOpen = !drawerOpen;
     }
 
+    private void ToggleDarkMode()
+    {
+        isDarkMode = !isDarkMode;
+    }
 }

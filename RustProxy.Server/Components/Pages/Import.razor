@@ -5,28 +5,238 @@
 @inject RustProxy.Server.Services.PackageCatalog Catalog
 
 <PageTitle>Import / RustProxy</PageTitle>
-<MudStack><MudStack><p>Offline package intake</p><MudText Typo="Typo.h4" HtmlTag="h1">Import a package</MudText><p>Upload a validated .rpk archive. The archive is removed after its source content is extracted.</p></MudStack></MudStack>
-<MudStack><MudStack><MudFileUpload T="IBrowserFile" FilesChanged="OnFileSelected" Accept=".rpk"><CustomContent><MudButton OnClick="context.OpenFilePickerAsync" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.AttachFile">Choose package</MudButton></CustomContent></MudFileUpload><MudStack><strong>@(selectedFile?.Name ?? "Choose an .rpk file")</strong><span>@(selectedFile is null ? "The manifest and every checksum will be verified before import." : $"{selectedFile.Size / 1024d:0.0} KB selected")</span></MudStack><MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="ImportAsync" Disabled="@(selectedFile is null || importing)">@(importing ? "Importing…" : "Import package")</MudButton></MudStack>@if (!string.IsNullOrWhiteSpace(message)){<MudAlert Severity="@(failed ? Severity.Error : Severity.Success)">@message</MudAlert>}</MudStack>
-<MudPaper Outlined="true" Class="pa-5"><MudStack><MudText Typo="Typo.h6" HtmlTag="h2">What gets imported</MudText><p>Cargo sparse index files, crate archives, rustup channel metadata, and component archives are kept in their original paths.</p></MudStack><MudStack><MudText Typo="Typo.h6" HtmlTag="h2">What gets checked</MudText><p>The server validates the package format, rejects unsafe paths, then verifies every file against its recorded SHA-256.</p></MudStack></MudPaper>
 
-<form method="post" action="logout"><AntiforgeryToken /><MudButton ButtonType="ButtonType.Submit">Sign out</MudButton></form>
+<section class="page-hero">
+    <div class="page-hero-copy">
+        <span class="page-eyebrow">Offline package intake</span>
+        <MudText Typo="Typo.h4" HtmlTag="h1" Class="page-title">Import a package</MudText>
+        <MudText Typo="Typo.body2" Class="page-subtitle">
+            Upload a validated <code>.rpk</code> archive. The archive is removed once its verified content is published.
+        </MudText>
+    </div>
+    <div class="page-hero-actions">
+        <MudButton Color="Color.Default"
+                   Variant="Variant.Outlined"
+                   Href="/"
+                   StartIcon="@Icons.Material.Filled.ArrowBack">
+            Back to catalog
+        </MudButton>
+    </div>
+</section>
+
+<MudPaper Outlined="true" Class="upload-card">
+    <div class="upload-dropzone @(selectedFile is not null ? "upload-dropzone-ready" : string.Empty)">
+        <div class="upload-icon-badge" aria-hidden="true">
+            <MudIcon Icon="@(selectedFile is null ? Icons.Material.Filled.CloudUpload : Icons.Material.Filled.Archive)"
+                     Size="Size.Large"/>
+        </div>
+
+        <div class="upload-copy">
+            @if (selectedFile is null)
+            {
+                <MudText Typo="Typo.h6" HtmlTag="h2">Choose an .rpk package</MudText>
+                <p>The manifest, path boundaries, and every SHA-256 checksum are verified before publishing.</p>
+                <span class="upload-limit-note">Maximum package size: @FormatSize(Catalog.Limits.MaxPackageBytes)</span>
+            }
+            else
+            {
+                <MudText Typo="Typo.h6" HtmlTag="h2">@selectedFile.Name</MudText>
+                <div class="selected-file-meta">
+                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">
+                        @FormatSize(selectedFile.Size)
+                    </MudChip>
+                    <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">
+                        Ready to verify &amp; import
+                    </MudChip>
+                </div>
+            }
+        </div>
+
+        <div class="upload-actions">
+            <MudFileUpload T="IBrowserFile" FilesChanged="OnFileSelected" Accept=".rpk" Disabled="@importing">
+                <CustomContent>
+                    <MudButton OnClick="context.OpenFilePickerAsync"
+                               Variant="Variant.Outlined"
+                               Color="Color.Default"
+                               Disabled="@importing"
+                               StartIcon="@Icons.Material.Filled.AttachFile">
+                        @(selectedFile is null ? "Choose package" : "Change file")
+                    </MudButton>
+                </CustomContent>
+            </MudFileUpload>
+
+            @if (selectedFile is not null && !importing)
+            {
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Default"
+                           OnClick="ClearSelectedFile"
+                           StartIcon="@Icons.Material.Filled.Close">
+                    Clear
+                </MudButton>
+            }
+
+            <MudButton Color="Color.Primary"
+                       Variant="Variant.Filled"
+                       OnClick="ImportAsync"
+                       Disabled="@(selectedFile is null || importing)"
+                       StartIcon="@Icons.Material.Filled.UploadFile">
+                @(importing ? "Importing…" : "Import package")
+            </MudButton>
+        </div>
+    </div>
+
+    @if (importing)
+    {
+        <div class="import-progress">
+            <MudProgressLinear Color="Color.Primary" Indeterminate="true" Rounded="true"/>
+            <span>Uploading archive, validating manifest, and verifying SHA-256 digests…</span>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <MudAlert Severity="@(failed ? Severity.Error : Severity.Success)" Variant="Variant.Outlined" Class="mt-4">
+            <div class="import-result">
+                <span>@message</span>
+                @if (!failed && importedPackageId.HasValue)
+                {
+                    <div class="import-result-actions">
+                        <MudButton Href="@($"/packages/{importedPackageId.Value}")"
+                                   Variant="Variant.Filled"
+                                   Color="Color.Success"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.Visibility">
+                            View package details
+                        </MudButton>
+                        <MudButton Href="/"
+                                   Variant="Variant.Outlined"
+                                   Color="Color.Default"
+                                   Size="Size.Small">
+                            Open catalog
+                        </MudButton>
+                    </div>
+                }
+            </div>
+        </MudAlert>
+    }
+</MudPaper>
+
+<div class="two-col-grid">
+    <MudPaper Outlined="true" Class="info-card">
+        <div class="info-card-head">
+            <span class="info-badge info-badge-primary" aria-hidden="true">
+                <MudIcon Icon="@Icons.Material.Filled.Inventory" Size="Size.Small"/>
+            </span>
+            <MudText Typo="Typo.h6" HtmlTag="h2">What gets imported</MudText>
+        </div>
+        <p>
+            Cargo sparse index files, crate archives, rustup channel metadata, and component archives are stored
+            under their verified immutable content paths.
+        </p>
+    </MudPaper>
+
+    <MudPaper Outlined="true" Class="info-card">
+        <div class="info-card-head">
+            <span class="info-badge info-badge-secondary" aria-hidden="true">
+                <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Size="Size.Small"/>
+            </span>
+            <MudText Typo="Typo.h6" HtmlTag="h2">Integrity &amp; safety checks</MudText>
+        </div>
+        <p>
+            The server validates the package format and quotas, rejects unsafe or traversal paths, verifies every
+            file against its recorded SHA-256 digest, and publishes metadata transactionally.
+        </p>
+    </MudPaper>
+</div>
 
 @code {
     private IBrowserFile? selectedFile;
     private bool importing;
     private bool failed;
     private string? message;
+    private long? importedPackageId;
     private readonly CancellationTokenSource lifetime = new();
-    [CascadingParameter] private Task<AuthenticationState> AuthenticationStateTask { get; set; } = default!;
-    private void OnFileSelected(IBrowserFile file) { selectedFile = file; message = null; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationStateTask { get; set; } = default!;
+
+    private void OnFileSelected(IBrowserFile file)
+    {
+        selectedFile = file;
+        message = null;
+        failed = false;
+        importedPackageId = null;
+    }
+
+    private void ClearSelectedFile()
+    {
+        selectedFile = null;
+        message = null;
+        failed = false;
+    }
+
     private async Task ImportAsync()
     {
-        if (selectedFile is null) return;
-        importing = true; failed = false; message = null;
-        try { var actor = (await AuthenticationStateTask).User; await using var stream = selectedFile.OpenReadStream(Catalog.Limits.MaxPackageBytes, lifetime.Token); var imported = await Catalog.ImportAsync(stream, selectedFile.Name, actor, lifetime.Token); message = $"Imported package {imported.Id} with {imported.Manifest.Files.Count} files."; selectedFile = null; }
-        catch (OperationCanceledException) { failed = true; message = "Import cancelled or timed out."; }
-        catch (Exception exception) when (exception is InvalidDataException or IOException or ArgumentException or UnauthorizedAccessException or InvalidOperationException) { failed = true; message = exception.Message; }
-        finally { importing = false; }
+        if (selectedFile is null)
+        {
+            return;
+        }
+
+        importing = true;
+        failed = false;
+        message = null;
+        importedPackageId = null;
+
+        try
+        {
+            var actor = (await AuthenticationStateTask).User;
+            await using (var stream = selectedFile.OpenReadStream(Catalog.Limits.MaxPackageBytes, lifetime.Token))
+            {
+                var imported = await Catalog.ImportAsync(stream, selectedFile.Name, actor, lifetime.Token);
+                importedPackageId = imported.Id;
+                message = $"Imported package {imported.Id} with {imported.Manifest.Files.Count} files.";
+                selectedFile = null;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            failed = true;
+            message = "Import cancelled or timed out.";
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or ArgumentException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            failed = true;
+            message = exception.Message;
+        }
+        finally
+        {
+            importing = false;
+        }
     }
-    public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes < 1024)
+        {
+            return $"{bytes} B";
+        }
+
+        if (bytes < 1024L * 1024L)
+        {
+            return $"{bytes / 1024d:0.0} KB";
+        }
+
+        if (bytes < 1024L * 1024L * 1024L)
+        {
+            return $"{bytes / 1024d / 1024d:0.0} MB";
+        }
+
+        return $"{bytes / 1024d / 1024d / 1024d:0.2} GB";
+    }
+
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
 }

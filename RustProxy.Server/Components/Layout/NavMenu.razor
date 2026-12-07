@@ -1,5 +1,52 @@
-<MudNavMenu Class="pa-3" Color="Color.Primary" aria-label="Navigation Menu">
-    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Inventory2">Package catalog</MudNavLink>
-    <MudNavLink Href="import" ForceLoad="true" Icon="@Icons.Material.Filled.UploadFile">Import package</MudNavLink>
-    <MudNavLink Href="client-config" Icon="@Icons.Material.Filled.Terminal">Client config</MudNavLink>
-</MudNavMenu>
+@inject RustProxy.Server.Services.PackageCatalog Catalog
+
+<div class="nav-shell">
+    <div class="nav-section-label">Registry console</div>
+    <MudNavMenu Color="Color.Primary" aria-label="Navigation Menu" Class="console-navmenu">
+        <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Inventory2">
+            Package catalog
+        </MudNavLink>
+        <MudNavLink Href="import" Icon="@Icons.Material.Filled.UploadFile">
+            Import package
+        </MudNavLink>
+        <MudNavLink Href="client-config" Icon="@Icons.Material.Filled.Terminal">
+            Client config
+        </MudNavLink>
+    </MudNavMenu>
+
+    <div class="nav-footer">
+        <div class="nav-footer-card">
+            <div class="nav-footer-head">
+                <span class="status-dot @StatusDotClass" aria-hidden="true"></span>
+                <span>Offline Mirror</span>
+            </div>
+            <p class="nav-footer-desc">
+                Cargo sparse index &amp; rustup distribution server for air-gapped networks.
+            </p>
+            <a href="/health/ready" target="_blank" class="nav-footer-link">
+                <span>Readiness probe</span>
+                <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small"/>
+            </a>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string StatusDotClass
+    {
+        get
+        {
+            if (Catalog.AuditFailures < 0)
+            {
+                return "status-dot-checking";
+            }
+
+            if (Catalog.AuditFailures == 0)
+            {
+                return "status-dot-ready";
+            }
+
+            return "status-dot-error";
+        }
+    }
+}

@@ -1,3 +1,4 @@
+using MudBlazor;
 using MudBlazor.Services;
 using RustProxy.Server.Components;
 using RustProxy.Server.Services;
@@ -6,7 +7,13 @@ using Microsoft.AspNetCore.Components.Authorization;
 using RustProxy.Server.Security;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddMudServices();
+builder.Services.AddMudServices(config =>
+{
+    config.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.BottomRight;
+    config.SnackbarConfiguration.PreventDuplicates = false;
+    config.SnackbarConfiguration.NewestOnTop = true;
+    config.SnackbarConfiguration.VisibleStateDuration = 2800;
+});
 var packageLimits = builder.Configuration.GetSection("PackageLimits").Get<RustProxy.Core.Package.PackageLimits>() ?? new();
 packageLimits.Validate();
 builder.Services.AddSingleton(packageLimits);

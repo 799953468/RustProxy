@@ -1,6 +1,20 @@
 @page "/not-found"
 @layout MainLayout
 
-<MudPaper Outlined="true" Class="pa-5">
-<MudText Typo="Typo.subtitle1" HtmlTag="h3">Not Found</MudText>
-<p>Sorry, the content you are looking for does not exist.</p></MudPaper>
+<PageTitle>Not found / RustProxy</PageTitle>
+
+<MudPaper Outlined="true" Class="state-card">
+    <div class="empty-icon" aria-hidden="true">
+        <MudIcon Icon="@Icons.Material.Filled.ExploreOff" Size="Size.Large"/>
+    </div>
+    <MudText Typo="Typo.h4" HtmlTag="h1">Page not found</MudText>
+    <p>The page or resource you requested does not exist on this RustProxy instance.</p>
+    <div class="state-card-actions">
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   Href="/"
+                   StartIcon="@Icons.Material.Filled.ArrowBack">
+            Back to catalog
+        </MudButton>
+    </div>
+</MudPaper>

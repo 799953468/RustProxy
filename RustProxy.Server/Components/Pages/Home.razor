@@ -5,93 +5,351 @@
 
 <PageTitle>RustProxy / Sources</PageTitle>
 
-<MudStack Class="catalog-header" Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
-    <div>
-        <MudText Typo="Typo.h4" HtmlTag="h1">Available sources</MudText>
-        <MudText Color="Color.Secondary">Cargo dependencies and Rust toolchains available to offline clients.</MudText>
+<section class="page-hero">
+    <div class="page-hero-copy">
+        <span class="page-eyebrow">Offline mirror overview</span>
+        <MudText Typo="Typo.h4" HtmlTag="h1" Class="page-title">Available sources</MudText>
+        <MudText Typo="Typo.body2" Class="page-subtitle">
+            Cargo dependencies and Rust toolchains published to local offline clients.
+        </MudText>
     </div>
-    <MudSpacer/>
-    <MudButton Color="Color.Primary" Variant="Variant.Filled" Href="import"
-               StartIcon="@Icons.Material.Filled.UploadFile">Import package
-    </MudButton>
-</MudStack>
+    <div class="page-hero-actions">
+        <MudButton Color="Color.Default"
+                   Variant="Variant.Outlined"
+                   Href="client-config"
+                   StartIcon="@Icons.Material.Filled.Terminal">
+            Client config
+        </MudButton>
+        <MudButton Color="Color.Primary"
+                   Variant="Variant.Filled"
+                   Href="import"
+                   StartIcon="@Icons.Material.Filled.UploadFile">
+            Import package
+        </MudButton>
+    </div>
+</section>
 
-<MudGrid Spacing="3">
-    @foreach (var metric in new[] { ("Cargo crates", dependencies.Count.ToString()), ("Toolchains", toolchains.Count.ToString()), ("Source files", fileCount.ToString()), ("Source status", SourceStatus) })
-    {
-        <MudItem xs="6" md="3">
-            <MudPaper Outlined="true" Class="catalog-metric pa-4">
-                <MudText Typo="Typo.body2">@metric.Item1</MudText>
-                <MudText Typo="Typo.h5">@metric.Item2</MudText>
-            </MudPaper>
-        </MudItem>
-    }
-</MudGrid>
-<MudGrid Spacing="3">
-    <MudItem xs="12" md="6">
-        <MudPaper Outlined="true" Class="pa-5">
-            <MudStack>
-                <MudText Typo="Typo.h6" HtmlTag="h2">Cargo dependencies</MudText>
-                <span>@dependencies.Count crates</span></MudStack>
+<div class="kpi-grid">
+    <MudPaper Outlined="true" Class="kpi-card">
+        <div class="kpi-head">
+            <span class="kpi-label">Cargo crates</span>
+            <span class="kpi-icon kpi-icon-primary" aria-hidden="true">
+                <MudIcon Icon="@Icons.Material.Filled.Inventory2" Size="Size.Small"/>
+            </span>
+        </div>
+        <div class="kpi-value">@dependencies.Count</div>
+        <div class="kpi-hint">@totalVersionCount distinct versions</div>
+    </MudPaper>
+
+    <MudPaper Outlined="true" Class="kpi-card">
+        <div class="kpi-head">
+            <span class="kpi-label">Toolchains</span>
+            <span class="kpi-icon kpi-icon-secondary" aria-hidden="true">
+                <MudIcon Icon="@Icons.Material.Filled.Build" Size="Size.Small"/>
+            </span>
+        </div>
+        <div class="kpi-value">@toolchains.Count</div>
+        <div class="kpi-hint">rustup targets mirrored</div>
+    </MudPaper>
+
+    <MudPaper Outlined="true" Class="kpi-card">
+        <div class="kpi-head">
+            <span class="kpi-label">Source files</span>
+            <span class="kpi-icon kpi-icon-info" aria-hidden="true">
+                <MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Small"/>
+            </span>
+        </div>
+        <div class="kpi-value">@fileCount</div>
+        <div class="kpi-hint">SHA-256 verified objects</div>
+    </MudPaper>
+
+    <MudPaper Outlined="true" Class="kpi-card">
+        <div class="kpi-head">
+            <span class="kpi-label">Source status</span>
+            <span class="kpi-icon @StatusIconClass" aria-hidden="true">
+                <MudIcon Icon="@StatusIcon" Size="Size.Small"/>
+            </span>
+        </div>
+        <div class="kpi-value kpi-status-row">
+            <span class="status-dot @StatusDotClass" aria-hidden="true"></span>
+            <span>@SourceStatus</span>
+        </div>
+        <div class="kpi-hint">@StatusDescription</div>
+    </MudPaper>
+</div>
+
+<div class="split-grid">
+    <MudPaper Outlined="true" Class="section-card">
+            <div class="section-card-head">
+                <div>
+                    <MudText Typo="Typo.h6" HtmlTag="h2">Cargo dependencies</MudText>
+                    <MudText Typo="Typo.caption" Class="section-subcopy">
+                        Sparse registry crates available for offline builds
+                    </MudText>
+                </div>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary">
+                    @CrateCountBadge
+                </MudChip>
+            </div>
+
             @if (dependencies.Count == 0)
             {
-                <MudStack>
+                <div class="empty-panel">
+                    <div class="empty-icon" aria-hidden="true">
+                        <MudIcon Icon="@Icons.Material.Filled.Inventory2" Size="Size.Medium"/>
+                    </div>
                     <MudText Typo="Typo.subtitle1" HtmlTag="h3">No Cargo dependencies</MudText>
-                    <p>Import a package created from a Cargo.lock project.</p></MudStack>
+                    <p>Import a <code>.rpk</code> package created from a Cargo.lock project to populate the local sparse registry.</p>
+                    <MudButton Color="Color.Primary"
+                               Variant="Variant.Outlined"
+                               Size="Size.Small"
+                               Href="import"
+                               StartIcon="@Icons.Material.Filled.UploadFile">
+                        Import package
+                    </MudButton>
+                </div>
             }
             else
             {
-                <MudStack>
-                    <Virtualize Items="dependencies" Context="dependency" ItemSize="52">
-                        <MudStack><span>@dependency.Name</span><code>@string.Join(", ", dependency.Versions)</code>
-                        </MudStack>
-                    </Virtualize>
-                </MudStack>
+                <div class="section-toolbar">
+                    <MudTextField @bind-Value="searchQuery"
+                                  Immediate="true"
+                                  Clearable="true"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  Placeholder="Filter crates by name or version..."
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Class="search-input"/>
+                </div>
+
+                @if (FilteredDependencies.Count == 0)
+                {
+                    <div class="empty-panel empty-panel-compact">
+                        <MudText Typo="Typo.subtitle2">No crates match "@searchQuery"</MudText>
+                        <p>Try a different crate name or clear the search filter.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="virtual-list-box">
+                        <Virtualize Items="FilteredDependencies" Context="dependency" ItemSize="56">
+                            <div class="crate-row">
+                                <span class="crate-name" title="@dependency.Name">@dependency.Name</span>
+                                <div class="crate-versions">
+                                    @foreach (var version in dependency.Versions)
+                                    {
+                                        <code class="version-tag">@version</code>
+                                    }
+                                </div>
+                            </div>
+                        </Virtualize>
+                    </div>
+                }
             }
-        </MudPaper>
-    </MudItem>
-    <MudItem xs="12" md="6">
-        <MudPaper Outlined="true" Class="pa-5">
-            <MudStack>
-                <MudText Typo="Typo.h6" HtmlTag="h2">Rust toolchains</MudText>
-                <span>@toolchains.Count targets</span></MudStack>
+    </MudPaper>
+
+    <MudPaper Outlined="true" Class="section-card">
+            <div class="section-card-head">
+                <div>
+                    <MudText Typo="Typo.h6" HtmlTag="h2">Rust toolchains</MudText>
+                    <MudText Typo="Typo.caption" Class="section-subcopy">
+                        Mirrored channels and target triples
+                    </MudText>
+                </div>
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary">
+                    @toolchains.Count targets
+                </MudChip>
+            </div>
+
             @if (toolchains.Count == 0)
             {
-                <MudStack>
+                <div class="empty-panel">
+                    <div class="empty-icon empty-icon-secondary" aria-hidden="true">
+                        <MudIcon Icon="@Icons.Material.Filled.Build" Size="Size.Medium"/>
+                    </div>
                     <MudText Typo="Typo.subtitle1" HtmlTag="h3">No toolchains</MudText>
-                    <p>Import a package containing rustup distributions.</p></MudStack>
+                    <p>Import a <code>.rpk</code> package containing rustup distributions to serve offline compiler installs.</p>
+                    <MudButton Color="Color.Secondary"
+                               Variant="Variant.Outlined"
+                               Size="Size.Small"
+                               Href="import"
+                               StartIcon="@Icons.Material.Filled.UploadFile">
+                        Import package
+                    </MudButton>
+                </div>
             }
             else
             {
-                <MudStack>@foreach (var toolchain in toolchains)
+                <div class="toolchain-list">
+                    @foreach (var toolchain in toolchains)
                     {
-                        <MudButton Href="client-config">
-                            <span><strong>@toolchain.Version</strong><small>@toolchain.Target</small></span></MudButton>
+                        <a href="client-config" class="toolchain-item">
+                            <div class="toolchain-badge" aria-hidden="true">
+                                <MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small"/>
+                            </div>
+                            <div class="toolchain-meta">
+                                <strong>@toolchain.Version</strong>
+                                <code>@toolchain.Target</code>
+                            </div>
+                            <span class="toolchain-action">
+                                <span>Setup</span>
+                                <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small"/>
+                            </span>
+                        </a>
                     }
-                </MudStack>
+                </div>
             }
-        </MudPaper>
-    </MudItem>
-</MudGrid>
+    </MudPaper>
+</div>
 
 @code {
     private List<CargoDependencyGroup> dependencies = [];
     private List<RustToolchainInfo> toolchains = [];
     private int fileCount;
-    private string SourceStatus => Catalog.AuditFailures switch { < 0 => "Checking", 0 => "Ready", _ => "Unavailable" };
+    private int totalVersionCount;
+    private string searchQuery = string.Empty;
 
     private sealed record CargoDependencyGroup(string Name, List<string> Versions);
+
+    private string SourceStatus
+    {
+        get
+        {
+            if (Catalog.AuditFailures < 0)
+            {
+                return "Checking";
+            }
+
+            if (Catalog.AuditFailures == 0)
+            {
+                return "Ready";
+            }
+
+            return "Unavailable";
+        }
+    }
+
+    private string StatusDescription
+    {
+        get
+        {
+            if (Catalog.AuditFailures < 0)
+            {
+                return "Integrity audit in progress";
+            }
+
+            if (Catalog.AuditFailures == 0)
+            {
+                return "All stored objects verified";
+            }
+
+            return $"{Catalog.AuditFailures} object(s) need attention";
+        }
+    }
+
+    private string StatusDotClass
+    {
+        get
+        {
+            if (Catalog.AuditFailures < 0)
+            {
+                return "status-dot-checking";
+            }
+
+            if (Catalog.AuditFailures == 0)
+            {
+                return "status-dot-ready";
+            }
+
+            return "status-dot-error";
+        }
+    }
+
+    private string StatusIconClass
+    {
+        get
+        {
+            if (Catalog.AuditFailures < 0)
+            {
+                return "kpi-icon-warning";
+            }
+
+            if (Catalog.AuditFailures == 0)
+            {
+                return "kpi-icon-success";
+            }
+
+            return "kpi-icon-error";
+        }
+    }
+
+    private string StatusIcon
+    {
+        get
+        {
+            if (Catalog.AuditFailures < 0)
+            {
+                return Icons.Material.Filled.HourglassTop;
+            }
+
+            if (Catalog.AuditFailures == 0)
+            {
+                return Icons.Material.Filled.Verified;
+            }
+
+            return Icons.Material.Filled.ErrorOutline;
+        }
+    }
+
+    private List<CargoDependencyGroup> FilteredDependencies
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(searchQuery))
+            {
+                return dependencies;
+            }
+
+            var term = searchQuery.Trim();
+            return dependencies
+                .Where(item =>
+                    item.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    item.Versions.Any(version => version.Contains(term, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+        }
+    }
+
+    private string CrateCountBadge
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(searchQuery))
+            {
+                return $"{dependencies.Count} crates";
+            }
+
+            return $"{FilteredDependencies.Count} / {dependencies.Count}";
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
         var overview = await Catalog.GetOverviewAsync();
         dependencies = overview.Dependencies
             .GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(group => new CargoDependencyGroup(group.Key, group.Select(item => item.Version).Distinct().Order(StringComparer.Ordinal).ToList()))
+            .Select(group => new CargoDependencyGroup(
+                group.Key,
+                group.Select(item => item.Version).Distinct().Order(StringComparer.Ordinal).ToList()))
             .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        toolchains = overview.Toolchains.GroupBy(item => $"{item.Version}:{item.Target}").Select(group => group.First()).OrderBy(item => item.Version).ThenBy(item => item.Target).ToList();
+        totalVersionCount = dependencies.Sum(item => item.Versions.Count);
+        toolchains = overview.Toolchains
+            .GroupBy(item => $"{item.Version}:{item.Target}")
+            .Select(group => group.First())
+            .OrderBy(item => item.Version)
+            .ThenBy(item => item.Target)
+            .ToList();
         fileCount = overview.FileCount;
     }
-
 }
