@@ -1,24 +1,87 @@
-﻿@page "/"
+@page "/"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "Administrator")]
 @using RustProxy.Core.Package
 @inject RustProxy.Server.Services.PackageCatalog Catalog
 
 <PageTitle>RustProxy / Sources</PageTitle>
 
-<div class="workspace-head"><div><p class="eyebrow">Offline source registry</p><h1>Available sources</h1><p class="lede">Cargo dependencies and Rust toolchains available to offline clients.</p></div><a class="button button-primary" href="import" data-enhance-nav="false">Import package</a></div>
+<MudStack Class="catalog-header" Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+    <div>
+        <MudText Typo="Typo.h4" HtmlTag="h1">Available sources</MudText>
+        <MudText Color="Color.Secondary">Cargo dependencies and Rust toolchains available to offline clients.</MudText>
+    </div>
+    <MudSpacer/>
+    <MudButton Color="Color.Primary" Variant="Variant.Filled" Href="import"
+               StartIcon="@Icons.Material.Filled.UploadFile">Import package
+    </MudButton>
+</MudStack>
 
-<div class="stat-strip"><div><strong>@dependencies.Count</strong><span>Cargo crates</span></div><div><strong>@toolchains.Count</strong><span>Toolchains</span></div><div><strong>@fileCount</strong><span>Source files</span></div><div><strong>@SourceStatus</strong><span>Source status</span></div></div>
-
-<div class="source-columns">
-    <section class="section-block"><div class="section-heading"><h2>Cargo dependencies</h2><span>@dependencies.Count crates</span></div>@if (dependencies.Count == 0){<div class="empty-state compact"><h3>No Cargo dependencies</h3><p>Import a package created from a Cargo.lock project.</p></div>}else{<div class="dependency-list virtual-dependency-list"><Virtualize Items="dependencies" Context="dependency" ItemSize="52"><div class="dependency-row"><span class="package-icon">CRG</span><span class="dependency-name">@dependency.Name</span><code>@string.Join(", ", dependency.Versions)</code></div></Virtualize></div>}</section>
-    <section class="section-block"><div class="section-heading"><h2>Rust toolchains</h2><span>@toolchains.Count targets</span></div>@if (toolchains.Count == 0){<div class="empty-state compact"><h3>No toolchains</h3><p>Import a package containing rustup distributions.</p></div>}else{<div class="toolchain-list">@foreach(var toolchain in toolchains){<a class="toolchain-row" href="client-config"><span class="config-badge rustup-badge">R</span><span><strong>@toolchain.Version</strong><small>@toolchain.Target</small></span><span class="row-arrow">›</span></a>}</div>}</section>
-</div>
+<MudGrid Spacing="3">
+    @foreach (var metric in new[] { ("Cargo crates", dependencies.Count.ToString()), ("Toolchains", toolchains.Count.ToString()), ("Source files", fileCount.ToString()), ("Source status", SourceStatus) })
+    {
+        <MudItem xs="6" md="3">
+            <MudPaper Outlined="true" Class="catalog-metric pa-4">
+                <MudText Typo="Typo.body2">@metric.Item1</MudText>
+                <MudText Typo="Typo.h5">@metric.Item2</MudText>
+            </MudPaper>
+        </MudItem>
+    }
+</MudGrid>
+<MudGrid Spacing="3">
+    <MudItem xs="12" md="6">
+        <MudPaper Outlined="true" Class="pa-5">
+            <MudStack>
+                <MudText Typo="Typo.h6" HtmlTag="h2">Cargo dependencies</MudText>
+                <span>@dependencies.Count crates</span></MudStack>
+            @if (dependencies.Count == 0)
+            {
+                <MudStack>
+                    <MudText Typo="Typo.subtitle1" HtmlTag="h3">No Cargo dependencies</MudText>
+                    <p>Import a package created from a Cargo.lock project.</p></MudStack>
+            }
+            else
+            {
+                <MudStack>
+                    <Virtualize Items="dependencies" Context="dependency" ItemSize="52">
+                        <MudStack><span>@dependency.Name</span><code>@string.Join(", ", dependency.Versions)</code>
+                        </MudStack>
+                    </Virtualize>
+                </MudStack>
+            }
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="6">
+        <MudPaper Outlined="true" Class="pa-5">
+            <MudStack>
+                <MudText Typo="Typo.h6" HtmlTag="h2">Rust toolchains</MudText>
+                <span>@toolchains.Count targets</span></MudStack>
+            @if (toolchains.Count == 0)
+            {
+                <MudStack>
+                    <MudText Typo="Typo.subtitle1" HtmlTag="h3">No toolchains</MudText>
+                    <p>Import a package containing rustup distributions.</p></MudStack>
+            }
+            else
+            {
+                <MudStack>@foreach (var toolchain in toolchains)
+                    {
+                        <MudButton Href="client-config">
+                            <span><strong>@toolchain.Version</strong><small>@toolchain.Target</small></span></MudButton>
+                    }
+                </MudStack>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
 
 @code {
     private List<CargoDependencyGroup> dependencies = [];
     private List<RustToolchainInfo> toolchains = [];
     private int fileCount;
     private string SourceStatus => Catalog.AuditFailures switch { < 0 => "Checking", 0 => "Ready", _ => "Unavailable" };
+
     private sealed record CargoDependencyGroup(string Name, List<string> Versions);
+
     protected override async Task OnInitializedAsync()
     {
         var overview = await Catalog.GetOverviewAsync();
@@ -30,4 +93,5 @@
         toolchains = overview.Toolchains.GroupBy(item => $"{item.Version}:{item.Target}").Select(group => group.First()).OrderBy(item => item.Version).ThenBy(item => item.Target).ToList();
         fileCount = overview.FileCount;
     }
+
 }

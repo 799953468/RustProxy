@@ -1,0 +1,11 @@
+@inject NavigationManager Navigation
+
+@code {
+
+    protected override void OnInitialized()
+    {
+        var destination = new Uri(Navigation.Uri).PathAndQuery;
+        Navigation.NavigateTo("login?ReturnUrl=" + Uri.EscapeDataString(destination), forceLoad: true);
+    }
+
+}

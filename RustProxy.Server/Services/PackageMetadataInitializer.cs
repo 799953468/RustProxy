@@ -10,7 +10,7 @@ public sealed class PackageMetadataInitializer(ISqlSugarClient database, Package
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
         database.CodeFirst.InitTables<PackageMetadata, PackageCargoDependencyMetadata, PackageToolchainMetadata, PackageFileMetadata>();
-        DatabaseStorage.UpgradeOptionalColumns(database.CurrentConnectionConfig.ConnectionString);
+        DatabaseStorage.UpgradeOptionalColumns(database);
         await catalog.MigrateLegacyFilesAsync(cancellationToken);
         await base.StartAsync(cancellationToken);
     }
@@ -26,14 +26,36 @@ public sealed class PackageMetadataInitializer(ISqlSugarClient database, Package
                 var failures = await catalog.AuditAsync(stoppingToken);
                 logger.LogInformation("Background integrity audit finished with {Failures} unavailable objects", failures);
             }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
-            catch (Exception exception) { logger.LogError(exception, "Background integrity audit failed; it will be retried and catalog history was retained"); }
-            try { await catalog.CleanupAsync(stoppingToken); }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
-            catch (Exception exception) { logger.LogWarning(exception, "Storage maintenance failed; it will be retried"); }
-            try { await Task.Delay(TimeSpan.FromMinutes(15), stoppingToken); }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
-        }
-        while (!stoppingToken.IsCancellationRequested);
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "Background integrity audit failed; it will be retried and catalog history was retained");
+            }
+
+            try
+            {
+                await catalog.CleanupAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(exception, "Storage maintenance failed; it will be retried");
+            }
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromMinutes(15), stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+        } while (!stoppingToken.IsCancellationRequested);
     }
 }

@@ -1,9 +1,10 @@
 ﻿<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
-            <NotAuthorized><p>Administrator access is required. <a href="/import" data-enhance-nav="false">Sign in</a></p></NotAuthorized>
+            <NotAuthorized>
+                <RedirectToLogin/>
+            </NotAuthorized>
         </AuthorizeRouteView>
-        <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
 </Router>
 

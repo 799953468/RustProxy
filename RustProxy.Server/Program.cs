@@ -1,11 +1,12 @@
+using MudBlazor.Services;
 using RustProxy.Server.Components;
 using RustProxy.Server.Services;
 using SqlSugar;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
 using RustProxy.Server.Security;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddMudServices();
 var packageLimits = builder.Configuration.GetSection("PackageLimits").Get<RustProxy.Core.Package.PackageLimits>() ?? new();
 packageLimits.Validate();
 builder.Services.AddSingleton(packageLimits);

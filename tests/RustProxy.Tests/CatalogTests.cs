@@ -99,7 +99,8 @@ public sealed class CatalogTests
         using var fixture = new CatalogFixture();
         var id = SnowFlakeSingle.Instance.NextId();
         await fixture.Database.Insertable(new PackageMetadata { Id = id, Name = "legacy", Source = null }).ExecuteCommandAsync();
-        await fixture.Database.Insertable(new PackageFileMetadata { Id = SnowFlakeSingle.Instance.NextId(), PackageId = id, Path = "cargo/index/legacy", Length = 3, Sha256 = TestWorkspace.Hash("old") }).ExecuteCommandAsync();
+        await fixture.Database.Insertable(new PackageFileMetadata
+            { Id = SnowFlakeSingle.Instance.NextId(), PackageId = id, Path = "cargo/index/legacy", Length = 3, Sha256 = TestWorkspace.Hash("old") }).ExecuteCommandAsync();
         Directory.CreateDirectory(fixture.Workspace.PathFor("data/cargo/index"));
         await File.WriteAllTextAsync(fixture.Workspace.PathFor("data/cargo/index/legacy"), "old");
         await fixture.Catalog.MigrateLegacyFilesAsync(default);
@@ -115,8 +116,11 @@ public sealed class CatalogTests
     {
         using var fixture = new CatalogFixture();
         var contents = Enumerable.Range(0, 510).ToDictionary(x => $"cargo/index/file-{x:D4}", x => $"content-{x:D4}");
-        var manifest = new PackageManifest { Name = "multi-page", Files = contents.Select(x => new PackageFile
-        { Path = x.Key, Length = x.Value.Length, Sha256 = TestWorkspace.Hash(x.Value) }).ToList() };
+        var manifest = new PackageManifest
+        {
+            Name = "multi-page", Files = contents.Select(x => new PackageFile
+                { Path = x.Key, Length = x.Value.Length, Sha256 = TestWorkspace.Hash(x.Value) }).ToList()
+        };
         using var archive = TestWorkspace.Package(manifest, contents);
         var imported = await fixture.Catalog.ImportAsync(archive, "many.rpk", fixture.Administrator);
         (await fixture.Catalog.CountFilesAsync(imported.Id)).Should().Be(510);
@@ -127,6 +131,7 @@ public sealed class CatalogTests
             var file = await fixture.Catalog.FindPackageFileAsync(imported.Id, $"cargo/index/file-{index:D4}");
             File.Delete(file!.Path);
         }
+
         (await fixture.Catalog.AuditAsync(default)).Should().Be(3);
         archive.Position = 0;
         await fixture.Catalog.ImportAsync(archive, "repair.rpk", fixture.Administrator);
@@ -190,7 +195,7 @@ public sealed class CatalogTests
         using var fixture = new CatalogFixture();
         using var original = TestWorkspace.Package(content: "retained");
         var imported = await fixture.Catalog.ImportAsync(original, "original.rpk", fixture.Administrator);
-        fixture.Database.Ado.ExecuteCommand("CREATE TRIGGER reject_fixture BEFORE INSERT ON Packages BEGIN SELECT RAISE(ABORT, 'fixture rejection'); END");
+        fixture.Database.DbMaintenance.CreateIndex("Packages", new[] { nameof(PackageMetadata.Name) }, "UniqueFixtureName", true);
         using var rejected = TestWorkspace.Package(content: "unreferenced");
         var action = () => fixture.Catalog.ImportAsync(rejected, "rejected.rpk", fixture.Administrator);
         await action.Should().ThrowAsync<Exception>();
@@ -211,7 +216,10 @@ public sealed class CatalogTests
         var old = DateTime.UtcNow.AddDays(-2);
         File.SetLastWriteTimeUtc(stored!.Path, old);
         // Historical metadata may contain uppercase digests. Cleanup must still recognize their membership.
-        fixture.Database.Ado.ExecuteCommand("UPDATE PackageFiles SET Sha256 = upper(Sha256)");
+        fixture.Database.Updateable<PackageFileMetadata>()
+            .SetColumns(file => file.Sha256 == file.Sha256.ToUpper())
+            .Where(file => file.PackageId == imported.Id)
+            .ExecuteCommand();
         var orphanHash = TestWorkspace.Hash("abandoned");
         var orphan = fixture.Workspace.PathFor($"data/objects/{orphanHash[..2]}/{orphanHash}");
         Directory.CreateDirectory(Path.GetDirectoryName(orphan)!);
@@ -245,7 +253,12 @@ public sealed class CatalogTests
     [TestMethod]
     public async Task RejectedStagingPathDoesNotConsumeUploadSlots()
     {
-        if (OperatingSystem.IsWindows()) { Assert.Inconclusive("Creating links requires platform privileges."); return; }
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Creating links requires platform privileges.");
+            return;
+        }
+
         using var fixture = new CatalogFixture();
         var staging = fixture.Workspace.PathFor("data/staging");
         var outside = fixture.Workspace.PathFor("outside");
@@ -257,6 +270,7 @@ public sealed class CatalogTests
             var action = () => fixture.Catalog.ImportAsync(archive, "fixture.rpk", fixture.Administrator);
             await action.Should().ThrowAsync<InvalidDataException>();
         }
+
         Directory.Delete(staging);
         await fixture.Catalog.ImportAsync(archive, "fixture.rpk", fixture.Administrator);
         Directory.GetFileSystemEntries(outside).Should().BeEmpty();
@@ -285,6 +299,7 @@ public sealed class CatalogTests
             var acquire = () => new PackageStorageLease(workspace.Root);
             acquire.Should().Throw<IOException>();
         }
+
         using var reopened = new PackageStorageLease(workspace.Root);
     }
 
@@ -293,17 +308,27 @@ public sealed class CatalogTests
     {
         using var workspace = new TestWorkspace();
         Directory.CreateDirectory(workspace.PathFor("data"));
-        using (var legacy = new SqlSugarScope(new ConnectionConfig { ConnectionString = $"Data Source={workspace.PathFor("data/rustproxy.db")}", DbType = DbType.Sqlite, IsAutoCloseConnection = true }))
+        using (var legacy = new SqlSugarScope(new ConnectionConfig
+                   { ConnectionString = $"Data Source={workspace.PathFor("data/rustproxy.db")}", DbType = DbType.Sqlite, IsAutoCloseConnection = true }))
         {
-            legacy.Ado.ExecuteCommand("CREATE TABLE Packages (Id INTEGER PRIMARY KEY, FormatVersion TEXT NOT NULL, Name TEXT NOT NULL, CreatedAt TEXT NOT NULL, Source TEXT NOT NULL)");
+            legacy.CodeFirst.As<PackageMetadata>("FixtureTemplate").InitTables<PackageMetadata>();
+            var columns = legacy.DbMaintenance.GetColumnInfosByTableName("FixtureTemplate", false);
+            columns.Single(column => column.DbColumnName == nameof(PackageMetadata.Source)).IsNullable = false;
+            legacy.DbMaintenance.CreateTable("Packages", columns);
+            legacy.MappingTables.Clear();
+            legacy.DbMaintenance.GetColumnInfosByTableName("Packages", false)
+                .Single(column => column.DbColumnName == nameof(PackageMetadata.Source)).IsNullable.Should().BeFalse();
             await legacy.Insertable(new PackageMetadata { Id = 1, Name = "legacy", Source = "original" }).ExecuteCommandAsync();
         }
+
         var path = DatabaseStorage.Prepare(workspace.Root);
         path.Should().Be(workspace.PathFor("data/metadata/rustproxy.db"));
         File.Exists(workspace.PathFor("data/rustproxy.db")).Should().BeTrue();
         using var database = new SqlSugarScope(new ConnectionConfig { ConnectionString = $"Data Source={path}", DbType = DbType.Sqlite, IsAutoCloseConnection = true });
         database.CodeFirst.InitTables<PackageMetadata, PackageFileMetadata, PackageCargoDependencyMetadata, PackageToolchainMetadata>();
-        DatabaseStorage.UpgradeOptionalColumns(database.CurrentConnectionConfig.ConnectionString);
+        DatabaseStorage.UpgradeOptionalColumns(database);
+        database.DbMaintenance.GetColumnInfosByTableName("Packages", false)
+            .Single(column => column.DbColumnName == nameof(PackageMetadata.Source)).IsNullable.Should().BeTrue();
         var access = new AdministratorAccess(database);
         access.Initialize();
         using var catalog = new PackageCatalog(new TestEnvironment(workspace.Root), database, NullLogger<PackageCatalog>.Instance, access);
@@ -319,6 +344,7 @@ public sealed class CatalogTests
         public SqlSugarScope Database { get; }
         public PackageCatalog Catalog { get; }
         public System.Security.Claims.ClaimsPrincipal Administrator { get; }
+
         public CatalogFixture()
         {
             Directory.CreateDirectory(Workspace.PathFor("data"));
@@ -329,7 +355,13 @@ public sealed class CatalogTests
             Administrator = access.Authenticate("admin", "admin")!;
             Catalog = new PackageCatalog(new TestEnvironment(Workspace.Root), Database, NullLogger<PackageCatalog>.Instance, access);
         }
-        public void Dispose() { Catalog.Dispose(); Database.Dispose(); Workspace.Dispose(); }
+
+        public void Dispose()
+        {
+            Catalog.Dispose();
+            Database.Dispose();
+            Workspace.Dispose();
+        }
     }
 
     private sealed class CallbackReadStream(byte[] bytes, Action callback) : MemoryStream(bytes)

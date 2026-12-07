@@ -1,3 +1,42 @@
-﻿@inherits LayoutComponentBase
-<div class="app-shell"><aside class="sidebar"><NavMenu /></aside><main><header class="topbar"><span>Rust package management</span><a href="/health" target="_blank">Service health <span class="status-dot"></span></a></header><article class="content">@Body</article></main></div>
-<div id="blazor-error-ui" data-nosnippet>An unhandled error occurred. <a class="reload" href=".">Reload</a><span class="dismiss">×</span></div>
+@inherits LayoutComponentBase
+
+<MudThemeProvider Theme="@ConsoleTheme" IsDarkMode="false"/>
+<MudPopoverProvider/>
+<MudDialogProvider/>
+<MudSnackbarProvider/>
+<MudLayout>
+    <MudAppBar Elevation="1">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" aria-label="Toggle navigation"
+                       OnClick="ToggleDrawer"/>
+        <MudIcon Icon="@Icons.Material.Filled.Layers" Class="mx-2" Color="Color.Inherit"/>
+        <MudText Typo="Typo.h6">RustProxy</MudText>
+        <MudSpacer/>
+        <MudButton Href="/health" Target="_blank" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.MonitorHeart">
+            Service health
+        </MudButton>
+    </MudAppBar>
+    <MudDrawer @bind-Open="drawerOpen" Variant="DrawerVariant.Responsive" Elevation="1">
+        <NavMenu/>
+    </MudDrawer>
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="py-8">
+            <MudStack Spacing="4">@Body</MudStack>
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+
+    private static readonly MudTheme ConsoleTheme = new()
+    {
+        LayoutProperties = new LayoutProperties { DefaultBorderRadius = "12px" }
+    };
+
+    private bool drawerOpen = true;
+
+    private void ToggleDrawer()
+    {
+        drawerOpen = !drawerOpen;
+    }
+
+}

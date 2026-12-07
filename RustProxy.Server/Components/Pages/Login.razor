@@ -1,18 +1,29 @@
 @page "/login"
+@layout LoginLayout
 
 <PageTitle>Sign in / RustProxy</PageTitle>
-<h1>Sign in to import packages</h1>
-<form method="post" action="account/login" class="upload-panel">
-    <AntiforgeryToken />
-    <label>Username <input name="username" autocomplete="username" required /></label>
-    <label>Password <input type="password" name="password" autocomplete="current-password" required /></label>
-    @if (Failed == "true")
-    {
-        <p class="notice notice-error" role="alert">Incorrect username or password.</p>
-    }
-    <button class="button button-primary" type="submit">Sign in</button>
-</form>
+<section class="login-card" aria-labelledby="login-title">
+    <div class="login-brand">
+        <MudIcon Icon="@Icons.Material.Filled.Layers" aria-hidden="true"/>
+        RustProxy
+    </div>
+    <h1 id="login-title">Administrator sign in</h1>
+    <form method="post" action="account/login">
+        <AntiforgeryToken/>
+        <input type="hidden" name="returnUrl" value="@ReturnUrl"/>
+        <label for="login-user">Username</label>
+        <input id="login-user" name="username" autocomplete="username" required/>
+        <label for="login-password">Password</label>
+        <input id="login-password" type="password" name="password" autocomplete="current-password" required/>
+        @if (Failed == "true")
+        {
+            <p class="login-error" role="alert">Incorrect username or password. Check your details and try again.</p>
+        }
+        <button type="submit">Sign in</button>
+    </form>
+</section>
 
 @code {
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
     [SupplyParameterFromQuery] private string? Failed { get; set; }
 }

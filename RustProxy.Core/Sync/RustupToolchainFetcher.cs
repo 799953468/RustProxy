@@ -97,9 +97,10 @@ public sealed partial class RustupToolchainFetcher(HttpClient httpClient, RetryE
 
     private static ArchiveReference[] ParseSelectedArchives(string manifest, string target)
     {
-        var document = Toml.Parse(manifest);
-        if (document.HasErrors) throw new InvalidDataException($"Invalid rustup manifest: {document.Diagnostics}");
-        var model = document.ToModel();
+        if (!TomlSerializer.TryDeserialize<TomlTable>(manifest, out var model))
+        {
+            throw new InvalidDataException($"Invalid rustup manifest");
+        }
         if (!model.TryGetValue("pkg", out var packagesValue) || packagesValue is not TomlTable packages) throw new InvalidDataException("Rustup manifest has no packages.");
         var result = new List<ArchiveReference>();
         foreach (var package in packages)

@@ -1,0 +1,108 @@
+.login-page {
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 24px 16px;
+    background: var(--mud-palette-background);
+    color: var(--mud-palette-text-primary);
+    font-family: "Segoe UI", sans-serif;
+}
+
+.login-card {
+    width: min(100%, 420px);
+    padding: clamp(24px, 5vw, 40px);
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: 16px;
+    background: var(--mud-palette-surface);
+    box-shadow: var(--mud-elevation-2);
+}
+
+.login-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--mud-palette-primary);
+    font-weight: 700;
+}
+
+.login-card h1 {
+    margin: 24px 0;
+    font-size: 1.8rem;
+    line-height: 1.2;
+    font-weight: 650;
+}
+
+.login-card form {
+    display: grid;
+    gap: 8px;
+}
+
+.login-card input:not([type="hidden"]) {
+    min-width: 0;
+    padding: 12px;
+    margin-bottom: 12px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: 8px;
+    font: inherit;
+}
+
+.login-card button {
+    margin-top: 8px;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--mud-palette-primary);
+    color: var(--mud-palette-primary-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.login-card button:hover {
+    background: var(--mud-palette-primary-darken);
+}
+
+.login-card :focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 3px;
+}
+
+.login-error {
+    color: var(--mud-palette-error);
+}
+
+.catalog-header {
+    padding: clamp(20px, 4vw, 48px);
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: var(--mud-default-borderradius);
+    background: var(--mud-palette-surface);
+}
+
+.catalog-header h1 {
+    font-weight: 700;
+    letter-spacing: -.035em;
+    margin-bottom: .5rem;
+}
+
+.catalog-metric .mud-typography-body2 {
+    color: var(--mud-palette-text-secondary);
+}
+
+.catalog-metric .mud-typography-h5 {
+    margin-top: .6rem;
+    font: 600 clamp(1.3rem, 2.4vw, 2rem)/1.25 Consolas, monospace;
+}
+
+.mud-navmenu .mud-nav-link {
+    border-radius: 8px;
+    margin-block: 4px;
+}
+
+.mud-main-content pre {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}

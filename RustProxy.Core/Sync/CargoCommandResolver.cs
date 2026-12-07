@@ -55,9 +55,10 @@ internal sealed class CargoCommandResolver(IFetchLogger logger)
                 if (expected is null || expected.Length != 64 || !expected.All(Uri.IsHexDigit) ||
                     !Convert.ToHexString(SHA256.HashData(bytes)).Equals(expected, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Cargo manifest checksum mismatch.");
-                var parsed = Toml.Parse(Encoding.UTF8.GetString(bytes));
-                if (parsed.HasErrors) throw new InvalidDataException("Invalid Cargo distribution manifest.");
-                var model = parsed.ToModel();
+                if (!TomlSerializer.TryDeserialize<TomlTable>(Encoding.UTF8.GetString(bytes), out var model))
+                {
+                    throw new InvalidDataException("Invalid Cargo distribution manifest.");
+                }
                 if (model["pkg"] is not TomlTable packages || packages["cargo"] is not TomlTable cargo ||
                     cargo["target"] is not TomlTable targets || !targets.TryGetValue(host, out var hostValue) || hostValue is not TomlTable entry ||
                     !entry.TryGetValue("xz_url", out var urlValue) || urlValue is not string url ||

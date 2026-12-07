@@ -3,7 +3,8 @@
     <ProjectReference Include="..\RustProxy.Core\RustProxy.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="SqlSugarCore" Version="5.1.4.221" />
+    <PackageReference Include="MudBlazor" Version="9.14.0" />
+    <PackageReference Include="SqlSugarCore" Version="5.1.4.222" />
   </ItemGroup>
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>

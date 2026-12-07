@@ -79,9 +79,10 @@ public sealed partial class CargoDependencyFetcher(HttpClient httpClient, RetryE
 
     private static List<CargoDependencyInfo> ParseLockFile(string content)
     {
-        var parsed = Toml.Parse(content);
-        if (parsed.HasErrors) throw new InvalidDataException($"Invalid Cargo.lock: {parsed.Diagnostics}");
-        var model = parsed.ToModel();
+        if (!TomlSerializer.TryDeserialize<TomlTable>(content, out var model))
+        {
+            throw new InvalidDataException($"Invalid Cargo.lock");
+        }
         if (!model.TryGetValue("package", out var value) || value is not TomlTableArray tables) throw new InvalidDataException("Cargo.lock has no package array.");
         var result = new List<CargoDependencyInfo>();
         var registries = new HashSet<string>(StringComparer.Ordinal);

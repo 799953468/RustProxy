@@ -32,9 +32,10 @@ public sealed class TomlConfigurationSource : IConfigurationSource
     public async Task<FetchConfiguration?> TryLoadAsync(string path, string baseDirectory, CancellationToken cancellationToken = default)
     {
         if (!path.EndsWith(".toml", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(path).Equals("Cargo.toml", StringComparison.OrdinalIgnoreCase)) return null;
-        var document = Toml.Parse(await File.ReadAllTextAsync(path, cancellationToken));
-        if (document.HasErrors) throw new InvalidDataException($"Invalid TOML configuration {path}: {document.Diagnostics}");
-        var table = document.ToModel();
+        if (!TomlSerializer.TryDeserialize<TomlTable>(await File.ReadAllTextAsync(path, cancellationToken), out var table))
+        {
+            throw new InvalidDataException($"Invalid TOML configuration {path}");
+        }
         var config = new FetchConfiguration();
         foreach (var item in table)
         {
