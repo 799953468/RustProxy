@@ -3,18 +3,16 @@
 
 <PageTitle>Not found / RustProxy</PageTitle>
 
-<MudPaper Outlined="true" Class="state-card">
-    <div class="empty-icon" aria-hidden="true">
-        <MudIcon Icon="@Icons.Material.Filled.ExploreOff" Size="Size.Large"/>
+<section class="rp-state-card">
+    <div class="rp-empty-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            <line x1="8" y1="11" x2="14" y2="11"/>
+        </svg>
     </div>
-    <MudText Typo="Typo.h4" HtmlTag="h1">Page not found</MudText>
-    <p>The page or resource you requested does not exist on this RustProxy instance.</p>
-    <div class="state-card-actions">
-        <MudButton Color="Color.Primary"
-                   Variant="Variant.Filled"
-                   Href="/"
-                   StartIcon="@Icons.Material.Filled.ArrowBack">
-            Back to catalog
-        </MudButton>
-    </div>
-</MudPaper>
+
+    <h1>Page not found</h1>
+
+    <a href="/" class="rp-btn rp-btn-primary">Back to catalog</a>
+</section>

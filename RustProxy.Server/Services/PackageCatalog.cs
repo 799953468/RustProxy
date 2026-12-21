@@ -28,21 +28,87 @@ public sealed partial class PackageCatalog(IWebHostEnvironment environment, ISql
     public async Task<CatalogOverview> GetOverviewAsync(CancellationToken cancellationToken = default)
     {
         var key = $"overview:{Volatile.Read(ref _version)}";
-        if (_cache.TryGetValue<CatalogOverview>(key, out var cached)) return cached!;
+        if (_cache.TryGetValue<CatalogOverview>(key, out var cached))
+        {
+            return cached!;
+        }
+
         await _overviewLock.WaitAsync(cancellationToken);
         try
         {
-            if (_cache.TryGetValue<CatalogOverview>(key, out cached)) return cached!;
+            if (_cache.TryGetValue<CatalogOverview>(key, out cached))
+            {
+                return cached!;
+            }
+
             var dependencies = await database.Queryable<PackageCargoDependencyMetadata>()
-                .Select(x => new CargoDependencyInfo { Name = x.Name, Version = x.Version, Checksum = x.Checksum }).Distinct().ToListAsync(cancellationToken);
+                .Select(x => new CargoDependencyInfo { Name = x.Name, Version = x.Version, Checksum = x.Checksum })
+                .Distinct()
+                .ToListAsync(cancellationToken);
             var toolchains = await database.Queryable<PackageToolchainMetadata>()
-                .Select(x => new RustToolchainInfo { Version = x.Version, Target = x.Target }).Distinct().ToListAsync(cancellationToken);
-            var files = await database.Queryable<PackageFileMetadata>().GroupBy(x => x.Path).Select(x => x.Path).CountAsync(cancellationToken);
-            var result = new CatalogOverview(dependencies, toolchains, files);
-            _cache.Set(key, result, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30), Size = 256L + dependencies.Count * 256L + toolchains.Count * 256L });
+                .Select(x => new RustToolchainInfo { Version = x.Version, Target = x.Target })
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            var files = await database.Queryable<PackageFileMetadata>()
+                .GroupBy(x => x.Path)
+                .Select(x => x.Path)
+                .CountAsync(cancellationToken);
+            var packages = await ListPackagesAsync(cancellationToken);
+            var result = new CatalogOverview(dependencies, toolchains, files, packages);
+            var cacheSize = 256L + dependencies.Count * 256L + toolchains.Count * 256L + packages.Count * 256L;
+            _cache.Set(key, result, new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30),
+                Size = cacheSize
+            });
             return result;
         }
-        finally { _overviewLock.Release(); }
+        finally
+        {
+            _overviewLock.Release();
+        }
+    }
+
+    /// <summary>Lists published package summaries ordered from newest to oldest.</summary>
+    public async Task<IReadOnlyList<PackageSummary>> ListPackagesAsync(CancellationToken cancellationToken = default)
+    {
+        var packages = await database.Queryable<PackageMetadata>()
+            .OrderByDescending(package => package.Id)
+            .ToListAsync(cancellationToken);
+        if (packages.Count == 0)
+        {
+            return [];
+        }
+
+        var fileCounts = await database.Queryable<PackageFileMetadata>()
+            .GroupBy(file => file.PackageId)
+            .Select(file => new PackageFileCount
+            {
+                PackageId = file.PackageId,
+                Count = SqlFunc.AggregateCount(file.Id)
+            })
+            .ToListAsync(cancellationToken);
+
+        var fileCountByPackageId = new Dictionary<long, int>(fileCounts.Count);
+        foreach (var entry in fileCounts)
+        {
+            fileCountByPackageId[entry.PackageId] = entry.Count;
+        }
+
+        var summaries = new List<PackageSummary>(packages.Count);
+        foreach (var package in packages)
+        {
+            var packageFileCount = fileCountByPackageId.GetValueOrDefault(package.Id, 0);
+            summaries.Add(new PackageSummary(
+                package.Id,
+                package.Name,
+                package.Source,
+                packageFileCount,
+                NormalizeStoredUtc(package.CreatedAt),
+                package.FormatVersion));
+        }
+
+        return summaries;
     }
 
     /// <summary>Loads one manifest; file lists can be omitted for paginated UI queries.</summary>
@@ -53,7 +119,10 @@ public sealed partial class PackageCatalog(IWebHostEnvironment environment, ISql
         if (item is null) return null;
         return new PackageManifest
         {
-            Name = item.Name, Source = item.Source, CreatedAt = item.CreatedAt, FormatVersion = item.FormatVersion,
+            Name = item.Name,
+            Source = item.Source,
+            CreatedAt = NormalizeStoredUtc(item.CreatedAt),
+            FormatVersion = item.FormatVersion,
             CargoDependencies = await database.Queryable<PackageCargoDependencyMetadata>().Where(x => x.PackageId == id)
                 .Select(x => new CargoDependencyInfo { Name = x.Name, Version = x.Version, Checksum = x.Checksum }).ToListAsync(cancellationToken),
             Toolchains = await database.Queryable<PackageToolchainMetadata>().Where(x => x.PackageId == id)
@@ -115,7 +184,11 @@ public sealed partial class PackageCatalog(IWebHostEnvironment environment, ISql
                 using var transaction = database.Ado.UseTran();
                 await database.Insertable(new PackageMetadata
                 {
-                    Id = id, Name = manifest.Name, Source = manifest.Source, FormatVersion = manifest.FormatVersion, CreatedAt = manifest.CreatedAt
+                    Id = id,
+                    Name = manifest.Name,
+                    Source = manifest.Source,
+                    FormatVersion = manifest.FormatVersion,
+                    CreatedAt = manifest.CreatedAt.ToUniversalTime()
                 }).ExecuteCommandAsync(token);
                 if (manifest.CargoDependencies.Count > 0)
                     await database.Insertable(manifest.CargoDependencies.Select(x => new PackageCargoDependencyMetadata
@@ -230,10 +303,45 @@ public sealed partial class PackageCatalog(IWebHostEnvironment environment, ISql
         _cache.Dispose(); _overviewLock.Dispose(); _commitLock.Dispose(); _uploads.Dispose(); _auditLock.Dispose();
         foreach (var gate in _objectLocks) gate.Dispose();
     }
+
+    private static DateTimeOffset NormalizeStoredUtc(DateTimeOffset stored)
+    {
+        return new DateTimeOffset(DateTime.SpecifyKind(stored.DateTime, DateTimeKind.Utc), TimeSpan.Zero);
+    }
+
+    private sealed class PackageFileCount
+    {
+        public long PackageId { get; set; }
+
+        public int Count { get; set; }
+    }
 }
 
 /// <summary>Catalog aggregates used by the home page.</summary>
-public sealed record CatalogOverview(IReadOnlyList<CargoDependencyInfo> Dependencies, IReadOnlyList<RustToolchainInfo> Toolchains, int FileCount);
+public sealed record CatalogOverview(
+    IReadOnlyList<CargoDependencyInfo> Dependencies,
+    IReadOnlyList<RustToolchainInfo> Toolchains,
+    int FileCount,
+    IReadOnlyList<PackageSummary> Packages)
+{
+    /// <summary>Initializes an overview without package summaries.</summary>
+    public CatalogOverview(
+        IReadOnlyList<CargoDependencyInfo> dependencies,
+        IReadOnlyList<RustToolchainInfo> toolchains,
+        int fileCount)
+        : this(dependencies, toolchains, fileCount, [])
+    {
+    }
+}
+
+/// <summary>Summarizes one published package for catalog listings.</summary>
+public sealed record PackageSummary(
+    long PackageId,
+    string Name,
+    string? Source,
+    int FileCount,
+    DateTimeOffset CreatedAt,
+    string FormatVersion);
 
 /// <summary>A validated immutable object and its content digest.</summary>
 public sealed record StoredSourceFile(string Path, string Sha256);

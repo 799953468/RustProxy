@@ -1,54 +1,130 @@
 @page "/login"
 @layout LoginLayout
+@attribute [AllowAnonymous]
+@inject RustProxy.Server.Services.PackageCatalog Catalog
 
 <PageTitle>Sign in / RustProxy</PageTitle>
 
-<section class="login-card" aria-labelledby="login-title">
-    <div class="login-brand">
-        <span class="brand-mark" aria-hidden="true">
-            <MudIcon Icon="@Icons.Material.Filled.Layers" Size="Size.Small"/>
-        </span>
-        <div class="login-brand-text">
-            <strong>RustProxy</strong>
-            <span>Offline Registry Console</span>
-        </div>
-    </div>
+<div class="rp-login-shell">
+    <aside class="rp-login-aside">
+        <svg class="rp-login-lattice" viewBox="0 0 640 900" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+                <pattern id="rp-login-grid" width="48" height="48" patternUnits="userSpaceOnUse">
+                    <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#2c3a47" stroke-width="1"/>
+                </pattern>
+            </defs>
+            <rect width="640" height="900" fill="url(#rp-login-grid)"/>
+            <circle cx="540" cy="140" r="240" fill="#c44b1e" fill-opacity="0.18"/>
+            <circle cx="100" cy="760" r="220" fill="#1a6e5c" fill-opacity="0.2"/>
+        </svg>
 
-    <div class="login-heading">
-        <h1 id="login-title">Administrator sign in</h1>
-        <p>Sign in to manage synced Cargo crates, Rust toolchains, and offline package imports.</p>
-    </div>
-
-    <form method="post" action="account/login" class="login-form">
-        <AntiforgeryToken/>
-        <input type="hidden" name="returnUrl" value="@ReturnUrl"/>
-
-        <div class="login-field">
-            <label for="login-user">Username</label>
-            <input id="login-user" name="username" autocomplete="username" placeholder="admin" required/>
-        </div>
-
-        <div class="login-field">
-            <label for="login-password">Password</label>
-            <input id="login-password" type="password" name="password" autocomplete="current-password" placeholder="Enter administrator password" required/>
+        <div class="rp-login-aside-top">
+            <span class="rp-brand-mark" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2L3 7l9 5 9-5-9-5z"/>
+                    <path d="M3 17l9 5 9-5"/>
+                    <path d="M3 12l9 5 9-5"/>
+                </svg>
+            </span>
+            <span class="rp-brand-wordmark">
+                <span class="rp-brand-name" style="font-size:16px;">RustProxy</span>
+                <span class="rp-brand-pill">Mirror</span>
+            </span>
         </div>
 
-        @if (Failed == "true")
-        {
-            <div class="login-error" role="alert">
-                <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Size="Size.Small"/>
-                <span>Incorrect username or password. Check your credentials and try again.</span>
+        <div class="rp-login-aside-center">
+            <h2>Air-gapped Cargo &amp; rustup mirror</h2>
+
+            <div class="rp-login-chips">
+                <div class="rp-login-cap">
+                    <span>Cargo sparse index</span>
+                    <code class="rp-login-cap-rust">/cargo/index/</code>
+                </div>
+                <div class="rp-login-cap">
+                    <span>Rustup distribution</span>
+                    <code class="rp-login-cap-teal">/rustup/dist/</code>
+                </div>
+                <div class="rp-login-cap">
+                    <span>Object integrity</span>
+                    <code class="rp-login-cap-slate">SHA-256</code>
+                </div>
             </div>
-        }
+        </div>
 
-        <button type="submit" class="login-submit">Sign in</button>
-    </form>
+        <div class="rp-login-aside-foot">
+            <span class="rp-status-dot @StatusDotClass" aria-hidden="true"></span>
+            <span>@StatusText</span>
+        </div>
+    </aside>
 
-    <div class="login-footnote">
-        <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small"/>
-        <span>Local administrator session · Expires after 8 hours</span>
-    </div>
-</section>
+    <main class="rp-login-main">
+        <section class="rp-login-card" aria-labelledby="login-title">
+            <h1 id="login-title">Administrator sign in</h1>
+
+            <form method="post" action="account/login" class="rp-login-form">
+                <AntiforgeryToken/>
+                <input type="hidden" name="returnUrl" value="@ReturnUrl"/>
+
+                <div class="rp-login-field">
+                    <label for="login-user">Username</label>
+                    <input id="login-user"
+                           name="username"
+                           autocomplete="username"
+                           placeholder="admin"
+                           required/>
+                </div>
+
+                <div class="rp-login-field">
+                    <label for="login-password">Password</label>
+                    <div class="rp-input-wrap">
+                        <input id="login-password"
+                               type="@(showPassword ? "text" : "password")"
+                               name="password"
+                               autocomplete="current-password"
+                               placeholder="Enter password"
+                               style="padding-right: 40px;"
+                               required/>
+                        <button type="button"
+                                class="rp-pw-toggle"
+                                aria-label="@(showPassword ? "Hide password" : "Show password")"
+                                title="@(showPassword ? "Hide password" : "Show password")"
+                                @onclick="TogglePasswordVisibility">
+                            @if (showPassword)
+                            {
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                                    <line x1="1" y1="1" x2="23" y2="23"/>
+                                </svg>
+                            }
+                            else
+                            {
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                            }
+                        </button>
+                    </div>
+                </div>
+
+                @if (Failed == "true")
+                {
+                    <div class="rp-callout rp-callout-error" role="alert">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="12" y1="8" x2="12" y2="12"/>
+                            <line x1="12" y1="16" x2="12.01" y2="16"/>
+                        </svg>
+                        <span>Incorrect username or password.</span>
+                    </div>
+                }
+
+                <button type="submit" class="rp-login-submit">Sign in</button>
+            </form>
+        </section>
+    </main>
+</div>
 
 @code {
     [SupplyParameterFromQuery]
@@ -56,4 +132,47 @@
 
     [SupplyParameterFromQuery]
     private string? Failed { get; set; }
+
+    private bool showPassword;
+
+    private string StatusDotClass
+    {
+        get
+        {
+            if (Catalog.AuditFailures < 0)
+            {
+                return "rp-status-dot-checking";
+            }
+
+            if (Catalog.AuditFailures == 0)
+            {
+                return "rp-status-dot-ready";
+            }
+
+            return "rp-status-dot-error";
+        }
+    }
+
+    private string StatusText
+    {
+        get
+        {
+            if (Catalog.AuditFailures < 0)
+            {
+                return "Checking status";
+            }
+
+            if (Catalog.AuditFailures == 0)
+            {
+                return "Service healthy";
+            }
+
+            return "Service degraded";
+        }
+    }
+
+    private void TogglePasswordVisibility()
+    {
+        showPassword = !showPassword;
+    }
 }

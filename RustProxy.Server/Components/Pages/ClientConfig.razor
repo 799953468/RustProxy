@@ -1,193 +1,167 @@
 @page "/client-config"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "Administrator")]
-@using Microsoft.JSInterop
 @implements IAsyncDisposable
 @inject IJSRuntime Js
 @inject NavigationManager Navigation
-@inject ISnackbar Snackbar
+@inject RustProxy.Server.Services.PackageCatalog Catalog
 
 <PageTitle>Client config / RustProxy</PageTitle>
 
-<section class="page-hero">
-    <div class="page-hero-copy">
-        <span class="page-eyebrow">Connect local clients</span>
-        <MudText Typo="Typo.h4" HtmlTag="h1" Class="page-title">Client configuration</MudText>
-        <MudText Typo="Typo.body2" Class="page-subtitle">
-            Choose the operating system and CPU architecture used by the offline Rust workstation.
-        </MudText>
+<PageHeader Title="Client configuration">
+    <Actions>
+        <div class="rp-origin-pill" title="Generated commands use this mirror origin">
+            <span>Mirror origin</span>
+            <code>@BaseUri</code>
+        </div>
+    </Actions>
+</PageHeader>
+
+<section class="rp-workbench-bar" aria-label="Workstation target selector">
+    <div class="rp-wb-group">
+        <span class="rp-wb-label">Operating system</span>
+        <div class="rp-segmented" role="tablist">
+            @foreach (var platform in platforms)
+            {
+                var isSelected = selectedPlatform == platform.Id;
+                <button type="button"
+                        class="rp-seg-btn @(isSelected ? "active-rust" : string.Empty)"
+                        role="tab"
+                        aria-selected="@isSelected"
+                        @onclick="() => SelectPlatform(platform.Id)">
+                    @switch (platform.Id)
+                    {
+                        case "macos":
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="2" y="3" width="20" height="14" rx="2"/>
+                                <line x1="2" y1="20" x2="22" y2="20"/>
+                            </svg>
+                            break;
+                        case "windows":
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                                <line x1="12" y1="3" x2="12" y2="21"/>
+                                <line x1="3" y1="12" x2="21" y2="12"/>
+                            </svg>
+                            break;
+                        default:
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="4 17 10 11 4 5"/>
+                                <line x1="12" y1="19" x2="20" y2="19"/>
+                            </svg>
+                            break;
+                    }
+                    <span>@platform.Name</span>
+                    @if (detectedPlatform == platform.Id)
+                    {
+                        <span class="rp-detected-tag">Detected</span>
+                    }
+                </button>
+            }
+        </div>
+    </div>
+
+    <div class="rp-wb-group">
+        <span class="rp-wb-label">Architecture</span>
+        <div class="rp-segmented" role="group" aria-label="Architecture">
+            <button type="button"
+                    class="rp-seg-btn @(selectedArchitecture == "x64" ? "active-teal" : string.Empty)"
+                    @onclick="SelectX64">
+                x86_64
+            </button>
+            <button type="button"
+                    class="rp-seg-btn @(selectedArchitecture == "arm64" ? "active-teal" : string.Empty)"
+                    @onclick="SelectArm64">
+                aarch64 / ARM64
+            </button>
+        </div>
+    </div>
+
+    <div class="rp-wb-group">
+        <label class="rp-wb-label" for="toolchain-select">Toolchain</label>
+        <select id="toolchain-select"
+                class="rp-toolchain-select"
+                @bind="selectedToolchainVersion"
+                aria-label="Toolchain version">
+            @foreach (var version in availableToolchains)
+            {
+                <option value="@version">@version</option>
+            }
+        </select>
+    </div>
+
+    <div class="rp-wb-group">
+        <span class="rp-wb-label">Target triple</span>
+        <code class="rp-target-display">@CurrentTarget</code>
     </div>
 </section>
 
-<MudPaper Outlined="true" Class="selector-card">
-    <div class="selector-grid">
-        <div class="selector-group" aria-label="Operating system">
-            <span class="selector-label">Operating system</span>
-            <div class="selector-buttons" role="tablist">
-                @foreach (var platform in platforms)
-                {
-                    var isSelected = selectedPlatform == platform.Id;
-                    <MudButton Variant="@(isSelected ? Variant.Filled : Variant.Outlined)"
-                               Color="@(isSelected ? Color.Primary : Color.Default)"
-                               Size="Size.Small"
-                               role="tab"
-                               aria-selected="@isSelected"
-                               StartIcon="@platform.Icon"
-                               OnClick="() => SelectPlatform(platform.Id)">
-                        <span>@platform.Name</span>
-                        @if (detectedPlatform == platform.Id)
-                        {
-                            <span class="detected-pill">Detected</span>
-                        }
-                    </MudButton>
-                }
-            </div>
+<section class="rp-split-config">
+    <div class="rp-panel">
+        <div class="rp-panel-head">
+            <h2 class="rp-panel-title">Cargo</h2>
+            <span class="rp-badge rp-badge-rust rp-badge-mono">sparse+http</span>
         </div>
 
-        <div class="selector-group" role="group" aria-label="Architecture">
-            <span class="selector-label">Architecture</span>
-            <div class="selector-buttons">
-                <MudButton Variant="@(selectedArchitecture == "x64" ? Variant.Filled : Variant.Outlined)"
-                           Color="@(selectedArchitecture == "x64" ? Color.Secondary : Color.Default)"
-                           Size="Size.Small"
-                           OnClick="SelectX64">
-                    x86_64
-                </MudButton>
-                <MudButton Variant="@(selectedArchitecture == "arm64" ? Variant.Filled : Variant.Outlined)"
-                           Color="@(selectedArchitecture == "arm64" ? Color.Secondary : Color.Default)"
-                           Size="Size.Small"
-                           OnClick="SelectArm64">
-                    aarch64 / ARM64
-                </MudButton>
-            </div>
+        <div class="rp-config-body">
+            <CodeSnippet Title="Registry index"
+                         Content="@RegistryIndexUrl"
+                         ToastLabel="Registry index"/>
+
+            <CodeSnippet Title="Cargo config (TOML)"
+                         Content="@CargoConfigContent"
+                         ToastLabel="Cargo config"/>
         </div>
 
-        <div class="selector-target">
-            <span class="selector-label">Target triple</span>
-            <code class="target-pill">@CurrentTarget</code>
+        <div class="rp-config-foot">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+            <span>Save as <code>@CurrentPlatform.CargoConfigPath</code></span>
         </div>
     </div>
-</MudPaper>
 
-<div class="two-col-grid">
-    <MudPaper Outlined="true" Class="config-card">
-            <div class="config-card-head">
-                <span class="info-badge info-badge-secondary" aria-hidden="true">
-                    <MudIcon Icon="@Icons.Material.Filled.Inventory2" Size="Size.Small"/>
-                </span>
-                <div>
-                    <MudText Typo="Typo.h6" HtmlTag="h2">Cargo</MudText>
-                    <p>Configure the local sparse registry for crate downloads.</p>
-                </div>
-            </div>
+    <div class="rp-panel">
+        <div class="rp-panel-head">
+            <h2 class="rp-panel-title">rustup</h2>
+            <span class="rp-badge rp-badge-teal rp-badge-mono">@CurrentPlatform.ShellLabel</span>
+        </div>
 
-            <div class="snippet-block">
-                <div class="snippet-head">
-                    <span class="snippet-label">Registry index</span>
-                    <MudButton Size="Size.Small"
-                               Variant="Variant.Text"
-                               Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.ContentCopy"
-                               OnClick="CopyRegistryIndexAsync">
-                        Copy
-                    </MudButton>
-                </div>
-                <pre class="code-surface"><code>@RegistryIndexUrl</code></pre>
-            </div>
+        <div class="rp-config-body">
+            <CodeSnippet Title="@($"{CurrentPlatform.ShellLabel} bootstrap")"
+                         Content="@RustupCommand"
+                         ToastLabel="rustup bootstrap"/>
 
-            <div class="snippet-block">
-                <div class="snippet-head">
-                    <span class="snippet-label">Cargo config</span>
-                    <MudButton Size="Size.Small"
-                               Variant="Variant.Text"
-                               Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.ContentCopy"
-                               OnClick="CopyCargoConfigAsync">
-                        Copy
-                    </MudButton>
-                </div>
-                <pre class="code-surface"><code>@CargoConfigContent</code></pre>
-            </div>
-
-            <div class="config-footnote">
-                <MudIcon Icon="@Icons.Material.Filled.FolderOpen" Size="Size.Small"/>
-                <span>Save as <code>@CurrentPlatform.CargoConfigPath</code></span>
-            </div>
-    </MudPaper>
-
-    <MudPaper Outlined="true" Class="config-card">
-            <div class="config-card-head">
-                <span class="info-badge info-badge-primary" aria-hidden="true">
-                    <MudIcon Icon="@Icons.Material.Filled.Terminal" Size="Size.Small"/>
-                </span>
-                <div>
-                    <MudText Typo="Typo.h6" HtmlTag="h2">rustup</MudText>
-                    <p>Install rustup and toolchains for <strong>@CurrentPlatform.Name</strong> from this mirror.</p>
-                </div>
-            </div>
-
-            <div class="snippet-block">
-                <div class="snippet-head">
-                    <span class="snippet-label">@CurrentPlatform.ShellLabel</span>
-                    <MudButton Size="Size.Small"
-                               Variant="Variant.Text"
-                               Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.ContentCopy"
-                               OnClick="CopyRustupCommandAsync">
-                        Copy
-                    </MudButton>
-                </div>
-                <pre class="code-surface"><code>@RustupCommand</code></pre>
-            </div>
-
-            <div class="snippet-block">
-                <div class="snippet-head">
-                    <span class="snippet-label">Install a toolchain</span>
-                    <MudButton Size="Size.Small"
-                               Variant="Variant.Text"
-                               Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.ContentCopy"
-                               OnClick="CopyInstallToolchainAsync">
-                        Copy
-                    </MudButton>
-                </div>
-                <pre class="code-surface"><code>@InstallToolchainCommand</code></pre>
-            </div>
-
-            <div class="config-footnote">
-                <MudIcon Icon="@Icons.Material.Filled.Dns" Size="Size.Small"/>
-                <span>Installer binaries and update metadata are served directly from this mirror.</span>
-            </div>
-    </MudPaper>
-</div>
-
-<MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
-    These commands use the current browser origin (<code>@BaseUri</code>). Import the installer for the selected
-    architecture and configure the environment variables before running <code>rustup-init</code>.
-</MudAlert>
+            <CodeSnippet Title="Install toolchain"
+                         Content="@InstallToolchainCommand"
+                         ToastLabel="Toolchain install command"/>
+        </div>
+    </div>
+</section>
 
 @code {
-    private const string InstallToolchainCommand = "rustup toolchain install stable --component rust-src";
+    [SupplyParameterFromQuery(Name = "target")]
+    private string? TargetQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "version")]
+    private string? VersionQuery { get; set; }
 
     private readonly IReadOnlyList<PlatformOption> platforms =
     [
         new(
             "linux",
             "Linux",
-            Icons.Material.Filled.Terminal,
             "~/.cargo/config.toml",
             "Shell",
             "export RUSTUP_DIST_SERVER=\"{0}\"\nexport RUSTUP_UPDATE_ROOT=\"{0}/rustup\"\ncurl -fSL \"{0}/rustup/dist/{1}/rustup-init\" -o rustup-init\nchmod +x rustup-init\n./rustup-init"),
         new(
             "macos",
             "macOS",
-            Icons.Material.Filled.LaptopMac,
             "~/.cargo/config.toml",
             "Terminal",
             "export RUSTUP_DIST_SERVER=\"{0}\"\nexport RUSTUP_UPDATE_ROOT=\"{0}/rustup\"\ncurl -fSL \"{0}/rustup/dist/{1}/rustup-init\" -o rustup-init\nchmod +x rustup-init\n./rustup-init"),
         new(
             "windows",
             "Windows",
-            Icons.Material.Filled.DesktopWindows,
             "%USERPROFILE%\\.cargo\\config.toml",
             "PowerShell",
             "$env:RUSTUP_DIST_SERVER = \"{0}\"\n$env:RUSTUP_UPDATE_ROOT = \"{0}/rustup\"\nInvoke-WebRequest \"{0}/rustup/dist/{1}/rustup-init.exe\" -OutFile rustup-init.exe\n.\\rustup-init.exe")
@@ -195,7 +169,10 @@
 
     private string selectedPlatform = "linux";
     private string selectedArchitecture = "x64";
+    private string selectedToolchainVersion = "stable";
+    private List<string> availableToolchains = ["stable"];
     private string? detectedPlatform;
+    private bool hasTargetOverride;
     private IJSObjectReference? module;
 
     private string BaseUri
@@ -261,6 +238,50 @@
         }
     }
 
+    private string InstallToolchainCommand
+    {
+        get
+        {
+            var version = string.IsNullOrWhiteSpace(selectedToolchainVersion) ? "stable" : selectedToolchainVersion;
+            return $"rustup toolchain install {version} --component rust-src";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        ApplyQueryParameters();
+
+        var overview = await Catalog.GetOverviewAsync();
+        var versions = overview.Toolchains
+            .Select(item => item.Version)
+            .Where(version => !string.IsNullOrWhiteSpace(version))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(version => version, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (!versions.Contains("stable", StringComparer.OrdinalIgnoreCase))
+        {
+            versions.Add("stable");
+        }
+
+        availableToolchains = versions;
+
+        if (!string.IsNullOrWhiteSpace(VersionQuery))
+        {
+            var requested = VersionQuery.Trim();
+            if (!availableToolchains.Contains(requested, StringComparer.OrdinalIgnoreCase))
+            {
+                availableToolchains.Insert(0, requested);
+            }
+
+            selectedToolchainVersion = requested;
+        }
+        else if (availableToolchains.Count > 0)
+        {
+            selectedToolchainVersion = availableToolchains[0];
+        }
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender)
@@ -272,21 +293,62 @@
         {
             module = await Js.InvokeAsync<IJSObjectReference>("import", "./platform-detector.js");
             detectedPlatform = await module.InvokeAsync<string>("detectPlatform");
-            if (platforms.Any(platform => platform.Id == detectedPlatform))
+
+            if (!hasTargetOverride)
             {
-                selectedPlatform = detectedPlatform;
-            }
-            else
-            {
-                selectedPlatform = "linux";
+                if (platforms.Any(platform => platform.Id == detectedPlatform))
+                {
+                    selectedPlatform = detectedPlatform;
+                }
+                else
+                {
+                    selectedPlatform = "linux";
+                }
+
+                selectedArchitecture = selectedPlatform == "macos" ? "arm64" : "x64";
             }
 
-            selectedArchitecture = selectedPlatform == "macos" ? "arm64" : "x64";
             StateHasChanged();
         }
         catch (JSException)
         {
             detectedPlatform = null;
+        }
+    }
+
+    private void ApplyQueryParameters()
+    {
+        if (string.IsNullOrWhiteSpace(TargetQuery))
+        {
+            return;
+        }
+
+        var normalized = TargetQuery.Trim().ToLowerInvariant();
+        if (normalized.Contains("windows"))
+        {
+            selectedPlatform = "windows";
+            hasTargetOverride = true;
+        }
+        else if (normalized.Contains("darwin") || normalized.Contains("apple"))
+        {
+            selectedPlatform = "macos";
+            hasTargetOverride = true;
+        }
+        else if (normalized.Contains("linux"))
+        {
+            selectedPlatform = "linux";
+            hasTargetOverride = true;
+        }
+
+        if (normalized.StartsWith("aarch64") || normalized.Contains("arm64"))
+        {
+            selectedArchitecture = "arm64";
+            hasTargetOverride = true;
+        }
+        else if (normalized.StartsWith("x86_64") || normalized.Contains("x64"))
+        {
+            selectedArchitecture = "x64";
+            hasTargetOverride = true;
         }
     }
 
@@ -305,63 +367,26 @@
         selectedArchitecture = "arm64";
     }
 
-    private Task CopyRegistryIndexAsync()
-    {
-        return CopySnippetAsync(RegistryIndexUrl, "Registry index");
-    }
-
-    private Task CopyCargoConfigAsync()
-    {
-        return CopySnippetAsync(CargoConfigContent, "Cargo config");
-    }
-
-    private Task CopyRustupCommandAsync()
-    {
-        return CopySnippetAsync(RustupCommand, "rustup setup commands");
-    }
-
-    private Task CopyInstallToolchainAsync()
-    {
-        return CopySnippetAsync(InstallToolchainCommand, "Toolchain install command");
-    }
-
-    private async Task CopySnippetAsync(string content, string label)
-    {
-        try
-        {
-            if (module is null)
-            {
-                module = await Js.InvokeAsync<IJSObjectReference>("import", "./platform-detector.js");
-            }
-
-            var copied = await module.InvokeAsync<bool>("copyText", content);
-            if (copied)
-            {
-                Snackbar.Add($"{label} copied to clipboard.", Severity.Success);
-            }
-            else
-            {
-                Snackbar.Add($"Could not copy {label.ToLowerInvariant()}.", Severity.Warning);
-            }
-        }
-        catch (JSException)
-        {
-            Snackbar.Add("Clipboard access is unavailable in this browser context.", Severity.Warning);
-        }
-    }
-
     public async ValueTask DisposeAsync()
     {
         if (module is not null)
         {
-            await module.DisposeAsync();
+            try
+            {
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // Circuit already closed.
+            }
+
+            module = null;
         }
     }
 
     private sealed record PlatformOption(
         string Id,
         string Name,
-        string Icon,
         string CargoConfigPath,
         string ShellLabel,
         string RustupTemplate);

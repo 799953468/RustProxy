@@ -1,0 +1,131 @@
+@implements IAsyncDisposable
+@inject IJSRuntime Js
+@inject ISnackbar Snackbar
+
+<div class="rp-code-card">
+    <div class="rp-code-head">
+        <strong>@Title</strong>
+        <button type="button"
+                class="rp-code-copy-btn @(copied ? "copied" : string.Empty)"
+                @onclick="CopyAsync"
+                aria-label="@($"Copy {Title}")">
+            @if (copied)
+            {
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                <span>Copied</span>
+            }
+            else
+            {
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+                <span>Copy</span>
+            }
+        </button>
+    </div>
+    @if (ChildContent is not null)
+    {
+        <pre class="rp-code-pre"><code>@ChildContent</code></pre>
+    }
+    else
+    {
+        <pre class="rp-code-pre"><code>@Content</code></pre>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Content { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? ToastLabel { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private IJSObjectReference? module;
+    private CancellationTokenSource? resetCancellation;
+    private bool copied;
+
+    private async Task CopyAsync()
+    {
+        var label = string.IsNullOrWhiteSpace(ToastLabel) ? Title : ToastLabel;
+        try
+        {
+            if (module is null)
+            {
+                module = await Js.InvokeAsync<IJSObjectReference>("import", "./platform-detector.js");
+            }
+
+            var success = await module.InvokeAsync<bool>("copyText", Content);
+            if (success)
+            {
+                await ShowCopiedStateAsync();
+                Snackbar.Add($"{label} copied.", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add($"Could not copy {label.ToLowerInvariant()}.", Severity.Warning);
+            }
+        }
+        catch (JSException)
+        {
+            Snackbar.Add("Clipboard access is unavailable.", Severity.Warning);
+        }
+    }
+
+    private async Task ShowCopiedStateAsync()
+    {
+        if (resetCancellation is not null)
+        {
+            await resetCancellation.CancelAsync();
+            resetCancellation.Dispose();
+        }
+
+        resetCancellation = new CancellationTokenSource();
+        var token = resetCancellation.Token;
+        copied = true;
+        StateHasChanged();
+
+        try
+        {
+            await Task.Delay(1800, token);
+            copied = false;
+            StateHasChanged();
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer copy action or component disposal.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (resetCancellation is not null)
+        {
+            await resetCancellation.CancelAsync();
+            resetCancellation.Dispose();
+            resetCancellation = null;
+        }
+
+        if (module is not null)
+        {
+            try
+            {
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // Circuit already closed.
+            }
+
+            module = null;
+        }
+    }
+}

@@ -1,0 +1,113 @@
+@if (!string.IsNullOrWhiteSpace(Href))
+{
+    <a href="@Href" target="@Target" class="@PillCssClass" title="@TooltipText">
+        <span class="rp-status-dot @DotCssClass" aria-hidden="true"></span>
+        <span>@DisplayLabel</span>
+    </a>
+}
+else
+{
+    <span class="@PillCssClass" title="@TooltipText">
+        <span class="rp-status-dot @DotCssClass" aria-hidden="true"></span>
+        <span>@DisplayLabel</span>
+    </span>
+}
+
+@code {
+    [Parameter]
+    public int AuditFailures { get; set; }
+
+    [Parameter]
+    public string? Href { get; set; }
+
+    [Parameter]
+    public string? Target { get; set; }
+
+    [Parameter]
+    public string? LabelOverride { get; set; }
+
+    [Parameter]
+    public string? Title { get; set; }
+
+    private string DisplayLabel
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(LabelOverride))
+            {
+                return LabelOverride;
+            }
+
+            if (AuditFailures < 0)
+            {
+                return "Checking";
+            }
+
+            if (AuditFailures == 0)
+            {
+                return "Healthy";
+            }
+
+            return "Degraded";
+        }
+    }
+
+    private string TooltipText
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(Title))
+            {
+                return Title;
+            }
+
+            if (AuditFailures < 0)
+            {
+                return "Integrity audit in progress";
+            }
+
+            if (AuditFailures == 0)
+            {
+                return "All stored objects verified";
+            }
+
+            return $"{AuditFailures} object(s) need attention";
+        }
+    }
+
+    private string PillCssClass
+    {
+        get
+        {
+            if (AuditFailures < 0)
+            {
+                return "rp-status-pill rp-status-pill-checking";
+            }
+
+            if (AuditFailures == 0)
+            {
+                return "rp-status-pill rp-status-pill-ready";
+            }
+
+            return "rp-status-pill rp-status-pill-error";
+        }
+    }
+
+    private string DotCssClass
+    {
+        get
+        {
+            if (AuditFailures < 0)
+            {
+                return "rp-status-dot-checking";
+            }
+
+            if (AuditFailures == 0)
+            {
+                return "rp-status-dot-ready";
+            }
+
+            return "rp-status-dot-error";
+        }
+    }
+}

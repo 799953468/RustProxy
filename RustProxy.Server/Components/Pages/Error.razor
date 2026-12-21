@@ -3,35 +3,31 @@
 
 <PageTitle>Error / RustProxy</PageTitle>
 
-<MudPaper Outlined="true" Class="state-card">
-    <div class="empty-icon empty-icon-error" aria-hidden="true">
-        <MudIcon Icon="@Icons.Material.Filled.ReportProblem" Size="Size.Large"/>
+<section class="rp-state-card" role="alert">
+    <div class="rp-empty-icon rp-empty-icon-error" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
     </div>
-    <MudText Typo="Typo.h4" HtmlTag="h1">Something went wrong</MudText>
-    <p>An unexpected error occurred while processing your request.</p>
+
+    <h1>Something went wrong</h1>
 
     @if (ShowRequestId)
     {
-        <div class="request-id-pill">
-            <span>Request ID:</span>
+        <div class="rp-request-id">
+            <span>Request ID</span>
             <code>@RequestId</code>
         </div>
     }
 
-    <div class="state-card-actions">
-        <MudButton Color="Color.Primary"
-                   Variant="Variant.Filled"
-                   Href="/"
-                   StartIcon="@Icons.Material.Filled.Home">
-            Return to catalog
-        </MudButton>
-    </div>
+    <a href="/" class="rp-btn rp-btn-primary">Return to catalog</a>
 
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mt-4 text-left">
-        For local debugging, set <code>ASPNETCORE_ENVIRONMENT=Development</code> and restart the service.
-        Avoid enabling Development mode on deployed instances.
-    </MudAlert>
-</MudPaper>
+    <div class="rp-callout rp-callout-warn">
+        <span>Set <code>ASPNETCORE_ENVIRONMENT=Development</code> locally for detailed diagnostics.</span>
+    </div>
+</section>
 
 @code {
     [CascadingParameter]

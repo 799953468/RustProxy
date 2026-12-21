@@ -80,6 +80,93 @@ public sealed class CatalogTests
     }
 
     [TestMethod]
+    public async Task PackageSummariesAreReturnedNewestFirstWithFileCountsAndRefreshAfterImport()
+    {
+        using (var fixture = new CatalogFixture())
+        {
+            var initialPackages = await fixture.Catalog.ListPackagesAsync();
+            initialPackages.Should().BeEmpty();
+
+            var initialOverview = await fixture.Catalog.GetOverviewAsync();
+            initialOverview.Packages.Should().BeEmpty();
+
+            var firstCreatedAt = new DateTimeOffset(2026, 6, 1, 10, 0, 0, TimeSpan.Zero);
+            var firstFiles = new Dictionary<string, string>
+            {
+                ["cargo/index/a"] = "alpha-index",
+                ["cargo/crates/a/a-1.0.0.crate"] = "alpha-crate"
+            };
+            var firstManifest = new PackageManifest
+            {
+                Name = "alpha-pkg",
+                Source = "https://index.crates.io/",
+                CreatedAt = firstCreatedAt,
+                FormatVersion = "1",
+                Files = firstFiles.Select(entry => new PackageFile
+                {
+                    Path = entry.Key,
+                    Length = entry.Value.Length,
+                    Sha256 = TestWorkspace.Hash(entry.Value)
+                }).ToList()
+            };
+
+            long firstId;
+            using (var firstArchive = TestWorkspace.Package(firstManifest, firstFiles))
+            {
+                var firstImported = await fixture.Catalog.ImportAsync(firstArchive, "alpha.rpk", fixture.Administrator);
+                firstId = firstImported.Id;
+            }
+
+            var overviewAfterFirst = await fixture.Catalog.GetOverviewAsync();
+            overviewAfterFirst.Packages.Should().ContainSingle().Which.Should().BeEquivalentTo(
+                new PackageSummary(firstId, "alpha-pkg", "https://index.crates.io/", 2, firstCreatedAt, "1"));
+
+            var loadedFirst = await fixture.Catalog.FindAsync(firstId, includeFiles: false);
+            loadedFirst.Should().NotBeNull();
+            loadedFirst!.CreatedAt.Should().Be(firstCreatedAt);
+            loadedFirst.CreatedAt.Offset.Should().Be(TimeSpan.Zero);
+
+            var secondCreatedAt = new DateTimeOffset(2026, 6, 2, 12, 30, 0, TimeSpan.Zero);
+            var secondFiles = new Dictionary<string, string>
+            {
+                ["rustup/dist/channel-rust-1.88.0.toml"] = "toolchain-manifest"
+            };
+            var secondManifest = new PackageManifest
+            {
+                Name = "beta-pkg",
+                Source = null,
+                CreatedAt = secondCreatedAt,
+                FormatVersion = "1",
+                Files = secondFiles.Select(entry => new PackageFile
+                {
+                    Path = entry.Key,
+                    Length = entry.Value.Length,
+                    Sha256 = TestWorkspace.Hash(entry.Value)
+                }).ToList()
+            };
+
+            long secondId;
+            using (var secondArchive = TestWorkspace.Package(secondManifest, secondFiles))
+            {
+                var secondImported = await fixture.Catalog.ImportAsync(secondArchive, "beta.rpk", fixture.Administrator);
+                secondId = secondImported.Id;
+            }
+
+            var expectedSummaries = new[]
+            {
+                new PackageSummary(secondId, "beta-pkg", null, 1, secondCreatedAt, "1"),
+                new PackageSummary(firstId, "alpha-pkg", "https://index.crates.io/", 2, firstCreatedAt, "1")
+            };
+
+            var listedPackages = await fixture.Catalog.ListPackagesAsync();
+            listedPackages.Should().BeEquivalentTo(expectedSummaries, options => options.WithStrictOrdering());
+
+            var overviewAfterSecond = await fixture.Catalog.GetOverviewAsync();
+            overviewAfterSecond.Packages.Should().BeEquivalentTo(expectedSummaries, options => options.WithStrictOrdering());
+        }
+    }
+
+    [TestMethod]
     public async Task ConcurrentImportsKeepPackageMembershipIsolated()
     {
         using var fixture = new CatalogFixture();

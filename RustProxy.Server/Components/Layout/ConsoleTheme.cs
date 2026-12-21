@@ -2,17 +2,17 @@ using MudBlazor;
 
 namespace RustProxy.Server.Components.Layout;
 
-/// <summary>Defines the shared MudBlazor theme for the RustProxy console and sign-in pages.</summary>
+/// <summary>Defines the shared MudBlazor theme for the RustProxy console and sign-in layouts.</summary>
 public static class ConsoleTheme
 {
     private static readonly string[] SansFontFamily =
     [
         "Segoe UI Variable",
         "Segoe UI",
-        "Inter",
+        "PingFang SC",
+        "Microsoft YaHei UI",
         "system-ui",
         "-apple-system",
-        "BlinkMacSystemFont",
         "sans-serif"
     ];
 
@@ -33,82 +33,82 @@ public static class ConsoleTheme
         {
             PaletteLight = new PaletteLight
             {
-                Primary = "#C85328",
-                PrimaryDarken = "#A6411C",
-                PrimaryLighten = "#E06B3E",
-                Secondary = "#2F6F62",
-                SecondaryDarken = "#225349",
-                SecondaryLighten = "#438B7D",
-                Tertiary = "#3B5561",
-                Info = "#2563EB",
-                Success = "#1F8A5B",
-                Warning = "#D97706",
-                Error = "#C8372D",
-                Dark = "#182728",
-                Background = "#F5F6F4",
-                BackgroundGray = "#ECEFEA",
+                Primary = "#C44B1E",
+                PrimaryDarken = "#A53B14",
+                PrimaryLighten = "#DF6638",
+                Secondary = "#1A6E5C",
+                SecondaryDarken = "#135547",
+                SecondaryLighten = "#2C8A76",
+                Tertiary = "#4E5B68",
+                Info = "#1D4ED8",
+                Success = "#15803D",
+                Warning = "#B45309",
+                Error = "#B91C1C",
+                Dark = "#11161B",
+                Background = "#F4F5F7",
+                BackgroundGray = "#F8F9FB",
                 Surface = "#FFFFFF",
-                DrawerBackground = "#162425",
-                DrawerText = "#C8D6D3",
-                DrawerIcon = "#8CA49F",
+                DrawerBackground = "#11161B",
+                DrawerText = "#C9D3DC",
+                DrawerIcon = "#7D8D9C",
                 AppbarBackground = "#FFFFFF",
-                AppbarText = "#1B2528",
-                TextPrimary = "#1B2528",
-                TextSecondary = "#5B696E",
-                TextDisabled = "#98A4A8",
-                ActionDefault = "#5B696E",
-                LinesDefault = "#E0E6E3",
-                LinesInputs = "#C8D2CE",
-                Divider = "#E0E6E3",
-                DividerLight = "#EEF2F0",
-                TableLines = "#E0E6E3",
-                TableHover = "#F5F8F6"
+                AppbarText = "#131920",
+                TextPrimary = "#131920",
+                TextSecondary = "#4E5B68",
+                TextDisabled = "#9AA6B2",
+                ActionDefault = "#4E5B68",
+                LinesDefault = "#DDE2E8",
+                LinesInputs = "#C5CDD6",
+                Divider = "#DDE2E8",
+                DividerLight = "#E9EDF2",
+                TableLines = "#E9EDF2",
+                TableHover = "#F1F4F8"
             },
             PaletteDark = new PaletteDark
             {
                 Primary = "#E56B3E",
-                PrimaryDarken = "#C85328",
-                PrimaryLighten = "#F08A63",
+                PrimaryDarken = "#CF592D",
+                PrimaryLighten = "#EF7D52",
                 Secondary = "#4BA693",
-                SecondaryDarken = "#358574",
-                SecondaryLighten = "#69BDA9",
-                Tertiary = "#7A99A8",
+                SecondaryDarken = "#3A8E7C",
+                SecondaryLighten = "#6FD3BD",
+                Tertiary = "#9FB0C0",
                 Info = "#60A5FA",
-                Success = "#34D399",
+                Success = "#4ADE80",
                 Warning = "#FBBF24",
                 Error = "#F87171",
-                Dark = "#0F1718",
-                Background = "#101718",
-                BackgroundGray = "#162022",
-                Surface = "#172224",
-                DrawerBackground = "#111A1B",
-                DrawerText = "#C8D6D3",
-                DrawerIcon = "#7F9994",
-                AppbarBackground = "#151F21",
-                AppbarText = "#E7EFEE",
-                TextPrimary = "#E7EFEE",
-                TextSecondary = "#98ABA8",
-                TextDisabled = "#5C6E6B",
-                ActionDefault = "#A5B8B4",
-                LinesDefault = "rgba(255, 255, 255, 0.10)",
-                LinesInputs = "rgba(255, 255, 255, 0.20)",
-                Divider = "rgba(255, 255, 255, 0.10)",
-                DividerLight = "rgba(255, 255, 255, 0.06)",
-                TableLines = "rgba(255, 255, 255, 0.10)",
-                TableHover = "rgba(255, 255, 255, 0.04)"
+                Dark = "#0B1015",
+                Background = "#0D1217",
+                BackgroundGray = "#111820",
+                Surface = "#141C24",
+                DrawerBackground = "#0B1015",
+                DrawerText = "#C9D3DC",
+                DrawerIcon = "#7D8D9C",
+                AppbarBackground = "#141C24",
+                AppbarText = "#E8EEF4",
+                TextPrimary = "#E8EEF4",
+                TextSecondary = "#9FB0C0",
+                TextDisabled = "#5C6E7E",
+                ActionDefault = "#9FB0C0",
+                LinesDefault = "#24303D",
+                LinesInputs = "#334354",
+                Divider = "#24303D",
+                DividerLight = "#1C2630",
+                TableLines = "#1C2630",
+                TableHover = "#1A242F"
             },
             Typography = new Typography
             {
                 Default = new DefaultTypography
                 {
                     FontFamily = SansFontFamily,
-                    FontSize = "0.875rem",
+                    FontSize = "0.84375rem",
                     LineHeight = "1.5"
                 },
                 H4 = new H4Typography
                 {
                     FontFamily = SansFontFamily,
-                    FontSize = "1.75rem",
+                    FontSize = "1.5rem",
                     FontWeight = "700",
                     LineHeight = "1.2",
                     LetterSpacing = "-0.025em"
@@ -116,7 +116,7 @@ public static class ConsoleTheme
                 H5 = new H5Typography
                 {
                     FontFamily = SansFontFamily,
-                    FontSize = "1.35rem",
+                    FontSize = "1.25rem",
                     FontWeight = "700",
                     LineHeight = "1.25",
                     LetterSpacing = "-0.02em"
@@ -124,7 +124,7 @@ public static class ConsoleTheme
                 H6 = new H6Typography
                 {
                     FontFamily = SansFontFamily,
-                    FontSize = "1.05rem",
+                    FontSize = "0.9375rem",
                     FontWeight = "650",
                     LineHeight = "1.35",
                     LetterSpacing = "-0.01em"
@@ -139,9 +139,9 @@ public static class ConsoleTheme
             },
             LayoutProperties = new LayoutProperties
             {
-                DefaultBorderRadius = "12px",
-                DrawerWidthLeft = "260px",
-                AppbarHeight = "64px"
+                DefaultBorderRadius = "10px",
+                DrawerWidthLeft = "244px",
+                AppbarHeight = "54px"
             }
         };
     }

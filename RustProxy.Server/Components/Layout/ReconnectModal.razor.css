@@ -19,40 +19,40 @@
     display: block;
 }
 
-
 #components-reconnect-modal {
-    background-color: white;
-    width: 20rem;
-    margin: 20vh auto;
-    padding: 2rem;
-    border: 0;
-    border-radius: 0.5rem;
-    box-shadow: 0 3px 6px 2px rgba(0, 0, 0, 0.3);
+    background: var(--rp-surface, #ffffff);
+    color: var(--rp-ink, #131920);
+    width: min(calc(100% - 2rem), 20rem);
+    margin: 22vh auto;
+    padding: 1.5rem 1.75rem;
+    border: 1px solid var(--rp-border, #dde2e8);
+    border-radius: var(--rp-radius-panel, 10px);
+    box-shadow: var(--rp-shadow-card, 0 12px 32px rgba(17, 22, 27, 0.16));
+    font-family: var(--rp-sans, system-ui, sans-serif);
     opacity: 0;
-    transition: display 0.5s allow-discrete, overlay 0.5s allow-discrete;
-    animation: components-reconnect-modal-fadeOutOpacity 0.5s both;
-    &[open]
+    transition: display 0.35s allow-discrete, overlay 0.35s allow-discrete;
+    animation: components-reconnect-modal-fadeOutOpacity 0.3s both;
+}
 
-{
-    animation: components-reconnect-modal-slideUp 1.5s cubic-bezier(.05, .89, .25, 1.02) 0.3s, components-reconnect-modal-fadeInOpacity 0.5s ease-in-out 0.3s;
+#components-reconnect-modal[open] {
+    animation: components-reconnect-modal-slideUp 0.45s cubic-bezier(.05, .89, .25, 1.02),
+               components-reconnect-modal-fadeInOpacity 0.3s ease-in-out;
     animation-fill-mode: both;
 }
 
-}
-
 #components-reconnect-modal::backdrop {
-    background-color: rgba(0, 0, 0, 0.4);
-    animation: components-reconnect-modal-fadeInOpacity 0.5s ease-in-out;
+    background-color: rgba(11, 16, 21, 0.56);
+    animation: components-reconnect-modal-fadeInOpacity 0.3s ease-in-out;
     opacity: 1;
 }
 
 @keyframes components-reconnect-modal-slideUp {
     0% {
-        transform: translateY(30px) scale(0.95);
+        transform: translateY(16px) scale(0.97);
     }
 
     100% {
-        transform: translateY(0);
+        transform: translateY(0) scale(1);
     }
 }
 
@@ -80,78 +80,73 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 1rem;
+    gap: 0.875rem;
 }
 
 #components-reconnect-modal p {
     margin: 0;
     text-align: center;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--rp-ink, #131920);
 }
 
 #components-reconnect-modal button {
-    border: 0;
-    background-color: #6b9ed2;
-    color: white;
-    padding: 4px 24px;
-    border-radius: 4px;
+    border: 1px solid var(--rp-rust-hover, #a53b14);
+    background-color: var(--rp-rust, #c44b1e);
+    color: #ffffff;
+    padding: 0.45rem 1.25rem;
+    border-radius: var(--rp-radius-control, 7px);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
 }
 
-    #components-reconnect-modal button:hover {
-        background-color: #3b6ea2;
-    }
-
-    #components-reconnect-modal button:active {
-        background-color: #6b9ed2;
-    }
+#components-reconnect-modal button:hover {
+    background-color: var(--rp-rust-hover, #a53b14);
+}
 
 .components-rejoining-animation {
     position: relative;
-    width: 80px;
-    height: 80px;
+    width: 56px;
+    height: 56px;
 }
 
-    .components-rejoining-animation div {
-        position: absolute;
-        border: 3px solid #0087ff;
-        opacity: 1;
-        border-radius: 50%;
-        animation: components-rejoining-animation 1.5s cubic-bezier(0, 0.2, 0.8, 1) infinite;
-    }
+.components-rejoining-animation div {
+    position: absolute;
+    border: 2.5px solid var(--rp-rust, #c44b1e);
+    opacity: 1;
+    border-radius: 50%;
+    animation: components-rejoining-animation 1.4s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
 
-        .components-rejoining-animation div:nth-child(2) {
-            animation-delay: -0.5s;
-        }
+.components-rejoining-animation div:nth-child(2) {
+    animation-delay: -0.5s;
+}
 
 @keyframes components-rejoining-animation {
     0% {
-        top: 40px;
-        left: 40px;
-        width: 0;
-        height: 0;
-        opacity: 0;
-    }
-
-    4.9% {
-        top: 40px;
-        left: 40px;
+        top: 28px;
+        left: 28px;
         width: 0;
         height: 0;
         opacity: 0;
     }
 
     5% {
-        top: 40px;
-        left: 40px;
+        top: 28px;
+        left: 28px;
         width: 0;
         height: 0;
         opacity: 1;
     }
 
     100% {
-        top: 0px;
-        left: 0px;
-        width: 80px;
-        height: 80px;
+        top: 0;
+        left: 0;
+        width: 56px;
+        height: 56px;
         opacity: 0;
     }
 }

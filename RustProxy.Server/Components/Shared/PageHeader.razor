@@ -1,0 +1,33 @@
+<section class="rp-page-header @(MetaContent is not null ? "rp-page-header-start" : string.Empty)">
+    <div class="rp-page-title-block">
+        <h1 class="rp-page-title">
+            <span>@Title</span>
+            @if (!string.IsNullOrWhiteSpace(SecondaryTag))
+            {
+                <span class="rp-pkg-id-tag">@SecondaryTag</span>
+            }
+        </h1>
+        @if (MetaContent is not null)
+        {
+            <div class="rp-page-meta">@MetaContent</div>
+        }
+    </div>
+    @if (Actions is not null)
+    {
+        <div class="rp-page-actions">@Actions</div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? SecondaryTag { get; set; }
+
+    [Parameter]
+    public RenderFragment? MetaContent { get; set; }
+
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+}

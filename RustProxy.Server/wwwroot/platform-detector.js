@@ -1,3 +1,5 @@
+const THEME_STORAGE_KEY = 'rustproxy-theme';
+
 export function detectPlatform() {
     const platform = `${navigator.platform ?? ''} ${navigator.userAgent ?? ''}`.toLowerCase();
     if (platform.includes('win')) {
@@ -33,4 +35,35 @@ export async function copyText(text) {
     }
 
     return copied;
+}
+
+export function getThemePreference() {
+    let isDark = false;
+    try {
+        const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+        if (stored === 'dark') {
+            isDark = true;
+        } else if (stored === 'light') {
+            isDark = false;
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            isDark = true;
+        }
+    } catch {
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            isDark = true;
+        }
+    }
+
+    document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+    return isDark;
+}
+
+export function setThemePreference(isDark) {
+    const mode = isDark ? 'dark' : 'light';
+    document.documentElement.dataset.theme = mode;
+    try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, mode);
+    } catch {
+        // Ignore storage quota or private-mode restrictions.
+    }
 }

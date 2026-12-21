@@ -1,117 +1,207 @@
 @inherits LayoutComponentBase
+@implements IAsyncDisposable
 @inject RustProxy.Server.Services.PackageCatalog Catalog
+@inject NavigationManager Navigation
+@inject IJSRuntime Js
 
 <MudThemeProvider Theme="@ConsoleTheme.Instance" @bind-IsDarkMode="isDarkMode"/>
 <MudPopoverProvider/>
 <MudDialogProvider/>
 <MudSnackbarProvider/>
 
-<MudLayout>
-    <MudAppBar Elevation="0" Class="console-appbar">
-        <MudIconButton Icon="@Icons.Material.Filled.Menu"
-                       Color="Color.Inherit"
-                       Edge="Edge.Start"
-                       aria-label="Toggle navigation"
-                       OnClick="ToggleDrawer"/>
-        <a href="/" class="appbar-brand">
-            <span class="brand-mark" aria-hidden="true">
-                <MudIcon Icon="@Icons.Material.Filled.Layers" Size="Size.Small"/>
-            </span>
-            <span class="brand-title">RustProxy</span>
-            <span class="brand-badge">Mirror</span>
-        </a>
-        <MudSpacer/>
-        <div class="appbar-actions">
-            <MudButton Href="/health"
-                       Target="_blank"
-                       Variant="Variant.Text"
-                       Color="Color.Inherit"
-                       Size="Size.Small"
-                       title="View service health endpoint"
-                       Class="health-button">
-                <span class="status-dot @StatusDotClass" aria-hidden="true"></span>
-                <span class="d-none d-sm-inline">@StatusLabel</span>
-            </MudButton>
-            <MudIconButton Icon="@(isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
-                           Color="Color.Inherit"
-                           Size="Size.Small"
-                           title="@(isDarkMode ? "Switch to light mode" : "Switch to dark mode")"
-                           aria-label="Toggle color theme"
-                           OnClick="ToggleDarkMode"/>
-            <AuthorizeView>
-                <Authorized>
-                    <div class="user-pill d-none d-md-inline-flex" title="Signed-in administrator">
-                        <MudIcon Icon="@Icons.Material.Filled.AdminPanelSettings" Size="Size.Small"/>
-                        <span>@(context.User.Identity?.Name ?? "admin")</span>
-                    </div>
-                    <form method="post" action="logout" class="logout-form">
-                        <AntiforgeryToken/>
-                        <MudButton ButtonType="ButtonType.Submit"
-                                   Variant="Variant.Outlined"
-                                   Color="Color.Default"
-                                   Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.Logout"
-                                   Class="logout-button">
-                            Sign out
-                        </MudButton>
-                    </form>
-                </Authorized>
-            </AuthorizeView>
-        </div>
-    </MudAppBar>
-
+<MudLayout Class="rp-layout">
     <MudDrawer @bind-Open="drawerOpen"
                Variant="DrawerVariant.Responsive"
-               ClipMode="DrawerClipMode.Always"
+               ClipMode="DrawerClipMode.Never"
+               Breakpoint="Breakpoint.Md"
+               Width="244px"
                Elevation="0"
-               Class="console-drawer">
+               Class="rp-drawer">
         <NavMenu/>
     </MudDrawer>
 
-    <MudMainContent Class="console-main">
-        <MudContainer MaxWidth="MaxWidth.Large" Class="console-container">
-            <div class="console-stack">@Body</div>
-        </MudContainer>
+    <MudMainContent Class="rp-main">
+        <header class="rp-topbar">
+            <div class="rp-topbar-left">
+                <button type="button"
+                        class="rp-icon-btn rp-menu-toggle"
+                        aria-label="Toggle navigation"
+                        title="Toggle navigation"
+                        @onclick="ToggleDrawer">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="3" y1="6" x2="21" y2="6"/>
+                        <line x1="3" y1="12" x2="21" y2="12"/>
+                        <line x1="3" y1="18" x2="21" y2="18"/>
+                    </svg>
+                </button>
+                <nav class="rp-breadcrumb" aria-label="Breadcrumb">
+                    @if (!string.IsNullOrWhiteSpace(ParentCrumbHref))
+                    {
+                        <a href="@ParentCrumbHref">@ParentCrumbLabel</a>
+                    }
+                    else
+                    {
+                        <span>@ParentCrumbLabel</span>
+                    }
+                    <span aria-hidden="true">/</span>
+                    <strong>@CurrentCrumbLabel</strong>
+                </nav>
+            </div>
+
+            <div class="rp-topbar-actions">
+                <StatusBadge AuditFailures="@Catalog.AuditFailures"
+                             Href="/health"
+                             Target="_blank"
+                             Title="View service health endpoint"/>
+
+                <button type="button"
+                        class="rp-icon-btn"
+                        title="@(isDarkMode ? "Switch to light mode" : "Switch to dark mode")"
+                        aria-label="Toggle color theme"
+                        @onclick="ToggleDarkModeAsync">
+                    @if (isDarkMode)
+                    {
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="4"/>
+                            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+                        </svg>
+                    }
+                    else
+                    {
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+                        </svg>
+                    }
+                </button>
+
+                <AuthorizeView>
+                    <Authorized>
+                        <div class="rp-user-badge" title="Signed-in administrator">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                            </svg>
+                            <span>@(context.User.Identity?.Name ?? "admin")</span>
+                        </div>
+                        <form method="post" action="logout" class="rp-logout-form">
+                            <AntiforgeryToken/>
+                            <button type="submit" class="rp-btn rp-btn-secondary rp-btn-sm">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                                    <polyline points="16 17 21 12 16 7"/>
+                                    <line x1="21" y1="12" x2="9" y2="12"/>
+                                </svg>
+                                <span>Sign out</span>
+                            </button>
+                        </form>
+                    </Authorized>
+                </AuthorizeView>
+            </div>
+        </header>
+
+        <div class="rp-canvas">
+            @Body
+        </div>
     </MudMainContent>
 </MudLayout>
 
 @code {
     private bool drawerOpen = true;
     private bool isDarkMode;
+    private IJSObjectReference? module;
 
-    private string StatusLabel
+    private string ParentCrumbLabel
     {
         get
         {
-            if (Catalog.AuditFailures < 0)
+            var path = GetNormalizedRelativePath();
+            if (path.StartsWith("packages/", StringComparison.OrdinalIgnoreCase))
             {
-                return "Checking";
+                return "Sources";
             }
 
-            if (Catalog.AuditFailures == 0)
-            {
-                return "Healthy";
-            }
-
-            return "Degraded";
+            return "Registry";
         }
     }
 
-    private string StatusDotClass
+    private string? ParentCrumbHref
     {
         get
         {
-            if (Catalog.AuditFailures < 0)
+            var path = GetNormalizedRelativePath();
+            if (string.IsNullOrEmpty(path))
             {
-                return "status-dot-checking";
+                return null;
             }
 
-            if (Catalog.AuditFailures == 0)
+            return "/";
+        }
+    }
+
+    private string CurrentCrumbLabel
+    {
+        get
+        {
+            var path = GetNormalizedRelativePath();
+            if (string.IsNullOrEmpty(path))
             {
-                return "status-dot-ready";
+                return "Available sources";
             }
 
-            return "status-dot-error";
+            if (path.Equals("import", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Import package";
+            }
+
+            if (path.Equals("client-config", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Client configuration";
+            }
+
+            if (path.StartsWith("packages/", StringComparison.OrdinalIgnoreCase))
+            {
+                var idSegment = path["packages/".Length..];
+                return $"Package {idSegment}";
+            }
+
+            if (path.Equals("not-found", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Not found";
+            }
+
+            if (path.Equals("Error", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Error";
+            }
+
+            return path;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            module = await Js.InvokeAsync<IJSObjectReference>("import", "./platform-detector.js");
+            var preferredDark = await module.InvokeAsync<bool>("getThemePreference");
+            if (preferredDark != isDarkMode)
+            {
+                isDarkMode = preferredDark;
+                StateHasChanged();
+            }
+        }
+        catch (JSException)
+        {
+            // Keep default theme when JS interop is unavailable.
         }
     }
 
@@ -120,8 +210,57 @@
         drawerOpen = !drawerOpen;
     }
 
-    private void ToggleDarkMode()
+    private async Task ToggleDarkModeAsync()
     {
         isDarkMode = !isDarkMode;
+        try
+        {
+            if (module is null)
+            {
+                module = await Js.InvokeAsync<IJSObjectReference>("import", "./platform-detector.js");
+            }
+
+            await module.InvokeVoidAsync("setThemePreference", isDarkMode);
+        }
+        catch (JSException)
+        {
+            // Theme still toggles in memory if persistence is unavailable.
+        }
+    }
+
+    private string GetNormalizedRelativePath()
+    {
+        var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var queryIndex = relative.IndexOfAny(['?', '#']);
+        if (queryIndex >= 0)
+        {
+            relative = relative[..queryIndex];
+        }
+
+        return relative.Trim('/');
+    }
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Navigation.LocationChanged -= HandleLocationChanged;
+
+        if (module is not null)
+        {
+            try
+            {
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // Circuit already closed.
+            }
+
+            module = null;
+        }
     }
 }

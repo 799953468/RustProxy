@@ -1,0 +1,88 @@
+<div class="rp-empty @(Compact ? "rp-empty-compact" : string.Empty)">
+    @if (!Compact)
+    {
+        <div class="rp-empty-icon @IconToneClass" aria-hidden="true">
+            @switch (Icon)
+            {
+                case "toolchain":
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4" y="4" width="16" height="16" rx="2"/>
+                        <rect x="9" y="9" width="6" height="6"/>
+                    </svg>
+                    break;
+                case "search":
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"/>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    </svg>
+                    break;
+                case "error":
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <line x1="12" y1="8" x2="12" y2="12"/>
+                        <line x1="12" y1="16" x2="12.01" y2="16"/>
+                    </svg>
+                    break;
+                default:
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+                        <path d="m3.3 7 8.7 5 8.7-5"/>
+                        <path d="M12 22V12"/>
+                    </svg>
+                    break;
+            }
+        </div>
+    }
+
+    <h3 class="rp-empty-title">@Title</h3>
+
+    @if (!string.IsNullOrWhiteSpace(ActionText) && !string.IsNullOrWhiteSpace(ActionHref))
+    {
+        <a href="@ActionHref" class="rp-btn rp-btn-secondary rp-btn-sm">@ActionText</a>
+    }
+    else if (ChildContent is not null)
+    {
+        <div>@ChildContent</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Icon { get; set; } = "crate";
+
+    [Parameter]
+    public string Tone { get; set; } = "rust";
+
+    [Parameter]
+    public bool Compact { get; set; }
+
+    [Parameter]
+    public string? ActionText { get; set; }
+
+    [Parameter]
+    public string? ActionHref { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string IconToneClass
+    {
+        get
+        {
+            if (string.Equals(Tone, "teal", StringComparison.OrdinalIgnoreCase))
+            {
+                return "rp-empty-icon-teal";
+            }
+
+            if (string.Equals(Tone, "error", StringComparison.OrdinalIgnoreCase))
+            {
+                return "rp-empty-icon-error";
+            }
+
+            return string.Empty;
+        }
+    }
+}

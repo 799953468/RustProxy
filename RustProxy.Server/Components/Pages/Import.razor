@@ -6,148 +6,210 @@
 
 <PageTitle>Import / RustProxy</PageTitle>
 
-<section class="page-hero">
-    <div class="page-hero-copy">
-        <span class="page-eyebrow">Offline package intake</span>
-        <MudText Typo="Typo.h4" HtmlTag="h1" Class="page-title">Import a package</MudText>
-        <MudText Typo="Typo.body2" Class="page-subtitle">
-            Upload a validated <code>.rpk</code> archive. The archive is removed once its verified content is published.
-        </MudText>
-    </div>
-    <div class="page-hero-actions">
-        <MudButton Color="Color.Default"
-                   Variant="Variant.Outlined"
-                   Href="/"
-                   StartIcon="@Icons.Material.Filled.ArrowBack">
-            Back to catalog
-        </MudButton>
-    </div>
-</section>
+<PageHeader Title="Import a package">
+    <Actions>
+        <a href="/" class="rp-btn rp-btn-secondary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12"/>
+                <polyline points="12 19 5 12 12 5"/>
+            </svg>
+            <span>Back to catalog</span>
+        </a>
+    </Actions>
+</PageHeader>
 
-<MudPaper Outlined="true" Class="upload-card">
-    <div class="upload-dropzone @(selectedFile is not null ? "upload-dropzone-ready" : string.Empty)">
-        <div class="upload-icon-badge" aria-hidden="true">
-            <MudIcon Icon="@(selectedFile is null ? Icons.Material.Filled.CloudUpload : Icons.Material.Filled.Archive)"
-                     Size="Size.Large"/>
-        </div>
+<section class="rp-panel">
+    <div class="rp-panel-body" style="padding: 20px;">
+        <div class="rp-dropzone @(selectedFile is not null ? "rp-dropzone-ready" : string.Empty)">
+            <InputFile id="rpk-file-input"
+                       OnChange="OnFileSelected"
+                       accept=".rpk"
+                       disabled="@importing"
+                       style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:1;"
+                       aria-label="Select .rpk package file"/>
 
-        <div class="upload-copy">
+            <div class="rp-dropzone-icon" aria-hidden="true">
+                @if (selectedFile is null)
+                {
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="17 8 12 3 7 8"/>
+                        <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                }
+                else
+                {
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+                        <path d="m3.3 7 8.7 5 8.7-5"/>
+                        <path d="M12 22V12"/>
+                    </svg>
+                }
+            </div>
+
+            <h2 class="rp-dropzone-title">Drop <code>.rpk</code> archive here or browse</h2>
+
             @if (selectedFile is null)
             {
-                <MudText Typo="Typo.h6" HtmlTag="h2">Choose an .rpk package</MudText>
-                <p>The manifest, path boundaries, and every SHA-256 checksum are verified before publishing.</p>
-                <span class="upload-limit-note">Maximum package size: @FormatSize(Catalog.Limits.MaxPackageBytes)</span>
+                <label for="rpk-file-input"
+                       class="rp-btn rp-btn-secondary"
+                       style="position:relative;z-index:2;">
+                    Choose package
+                </label>
             }
             else
             {
-                <MudText Typo="Typo.h6" HtmlTag="h2">@selectedFile.Name</MudText>
-                <div class="selected-file-meta">
-                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">
-                        @FormatSize(selectedFile.Size)
-                    </MudChip>
-                    <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">
-                        Ready to verify &amp; import
-                    </MudChip>
+                <div class="rp-staged-file" style="position:relative;z-index:2;">
+                    <div class="rp-staged-info">
+                        <span class="rp-dropzone-icon" style="width:36px;height:36px;border-radius:7px;" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+                                <path d="m3.3 7 8.7 5 8.7-5"/>
+                                <path d="M12 22V12"/>
+                            </svg>
+                        </span>
+                        <div style="min-width:0;">
+                            <span class="rp-staged-name" title="@selectedFile.Name">@selectedFile.Name</span>
+                            <div class="rp-staged-meta">
+                                <span class="rp-badge rp-badge-rust rp-badge-mono">@ByteSizeFormatter.Format(selectedFile.Size)</span>
+                                <span class="rp-badge rp-badge-neutral">@(importing ? "Importing" : "Ready")</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="rp-staged-actions">
+                        @if (!importing)
+                        {
+                            <label for="rpk-file-input" class="rp-btn rp-btn-secondary rp-btn-sm">
+                                Change file
+                            </label>
+                            <button type="button" class="rp-btn rp-btn-ghost rp-btn-sm" @onclick="ClearSelectedFile">
+                                Clear
+                            </button>
+                        }
+                        <button type="button"
+                                class="rp-btn rp-btn-primary rp-btn-sm"
+                                disabled="@importing"
+                                @onclick="ImportAsync">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="17 8 12 3 7 8"/>
+                                <line x1="12" y1="3" x2="12" y2="15"/>
+                            </svg>
+                            <span>@(importing ? "Importing…" : "Import package")</span>
+                        </button>
+                    </div>
                 </div>
             }
         </div>
 
-        <div class="upload-actions">
-            <MudFileUpload T="IBrowserFile" FilesChanged="OnFileSelected" Accept=".rpk" Disabled="@importing">
-                <CustomContent>
-                    <MudButton OnClick="context.OpenFilePickerAsync"
-                               Variant="Variant.Outlined"
-                               Color="Color.Default"
-                               Disabled="@importing"
-                               StartIcon="@Icons.Material.Filled.AttachFile">
-                        @(selectedFile is null ? "Choose package" : "Change file")
-                    </MudButton>
-                </CustomContent>
-            </MudFileUpload>
+        @if (importing)
+        {
+            <div class="rp-pipeline" role="status" aria-live="polite">
+                <div class="rp-pipeline-top">
+                    <div class="rp-pipeline-title">
+                        <span class="rp-status-dot rp-status-dot-checking" aria-hidden="true"></span>
+                        <span>@ActiveStageLabel</span>
+                    </div>
+                    <button type="button" class="rp-btn rp-btn-secondary rp-btn-sm" @onclick="CancelImport">
+                        Cancel import
+                    </button>
+                </div>
 
-            @if (selectedFile is not null && !importing)
-            {
-                <MudButton Variant="Variant.Text"
-                           Color="Color.Default"
-                           OnClick="ClearSelectedFile"
-                           StartIcon="@Icons.Material.Filled.Close">
-                    Clear
-                </MudButton>
-            }
+                @if (activeStage == 1 && uploadPercent > 0 && uploadPercent < 100)
+                {
+                    <MudProgressLinear Color="Color.Primary" Value="@uploadPercent" Rounded="true"/>
+                }
+                else
+                {
+                    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Rounded="true"/>
+                }
 
-            <MudButton Color="Color.Primary"
-                       Variant="Variant.Filled"
-                       OnClick="ImportAsync"
-                       Disabled="@(selectedFile is null || importing)"
-                       StartIcon="@Icons.Material.Filled.UploadFile">
-                @(importing ? "Importing…" : "Import package")
-            </MudButton>
-        </div>
+                <div class="rp-pipeline-steps">
+                    <div class="rp-step @GetStepClass(1)">
+                        <span class="rp-step-num">@GetStepMarker(1)</span>
+                        <span>Upload archive</span>
+                    </div>
+                    <div class="rp-step @GetStepClass(2)">
+                        <span class="rp-step-num">@GetStepMarker(2)</span>
+                        <span>Validate manifest</span>
+                    </div>
+                    <div class="rp-step @GetStepClass(3)">
+                        <span class="rp-step-num">@GetStepMarker(3)</span>
+                        <span>Verify SHA-256</span>
+                    </div>
+                    <div class="rp-step @GetStepClass(4)">
+                        <span class="rp-step-num">@GetStepMarker(4)</span>
+                        <span>Publish</span>
+                    </div>
+                </div>
+            </div>
+        }
     </div>
 
-    @if (importing)
-    {
-        <div class="import-progress">
-            <MudProgressLinear Color="Color.Primary" Indeterminate="true" Rounded="true"/>
-            <span>Uploading archive, validating manifest, and verifying SHA-256 digests…</span>
+    <div class="rp-quota-strip">
+        <div class="rp-quota-items">
+            <span>Max archive <strong>@ByteSizeFormatter.Format(Catalog.Limits.MaxPackageBytes)</strong></span>
+            <span>Max expanded <strong>@ByteSizeFormatter.Format(Catalog.Limits.MaxExpandedBytes)</strong></span>
+            <span>Max files <strong>@Catalog.Limits.MaxFiles.ToString("N0")</strong></span>
+            <span>Concurrency <strong>2</strong></span>
+            <span>Timeout <strong>30 min</strong></span>
         </div>
-    }
+        <span class="rp-mono" style="font-size:11.5px;color:var(--rp-ink-muted);">.rpk</span>
+    </div>
+</section>
 
-    @if (!string.IsNullOrWhiteSpace(message))
-    {
-        <MudAlert Severity="@(failed ? Severity.Error : Severity.Success)" Variant="Variant.Outlined" Class="mt-4">
-            <div class="import-result">
-                <span>@message</span>
-                @if (!failed && importedPackageId.HasValue)
-                {
-                    <div class="import-result-actions">
-                        <MudButton Href="@($"/packages/{importedPackageId.Value}")"
-                                   Variant="Variant.Filled"
-                                   Color="Color.Success"
-                                   Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.Visibility">
-                            View package details
-                        </MudButton>
-                        <MudButton Href="/"
-                                   Variant="Variant.Outlined"
-                                   Color="Color.Default"
-                                   Size="Size.Small">
-                            Open catalog
-                        </MudButton>
-                    </div>
-                }
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <section class="rp-result-banner @(failed ? "rp-result-banner-error" : "rp-result-banner-success")" role="status">
+        <div class="rp-result-left">
+            @if (failed)
+            {
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="8" x2="12" y2="12"/>
+                    <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+            }
+            else
+            {
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                    <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+            }
+            <span>@message</span>
+        </div>
+
+        @if (!failed && importedPackageId.HasValue)
+        {
+            <div class="rp-result-actions">
+                <a href="@($"/packages/{importedPackageId.Value}")" class="rp-btn rp-btn-teal rp-btn-sm">
+                    View package details
+                </a>
+                <a href="/" class="rp-btn rp-btn-secondary rp-btn-sm">
+                    Open catalog
+                </a>
             </div>
-        </MudAlert>
-    }
-</MudPaper>
+        }
+    </section>
+}
 
-<div class="two-col-grid">
-    <MudPaper Outlined="true" Class="info-card">
-        <div class="info-card-head">
-            <span class="info-badge info-badge-primary" aria-hidden="true">
-                <MudIcon Icon="@Icons.Material.Filled.Inventory" Size="Size.Small"/>
-            </span>
-            <MudText Typo="Typo.h6" HtmlTag="h2">What gets imported</MudText>
-        </div>
-        <p>
-            Cargo sparse index files, crate archives, rustup channel metadata, and component archives are stored
-            under their verified immutable content paths.
-        </p>
-    </MudPaper>
-
-    <MudPaper Outlined="true" Class="info-card">
-        <div class="info-card-head">
-            <span class="info-badge info-badge-secondary" aria-hidden="true">
-                <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Size="Size.Small"/>
-            </span>
-            <MudText Typo="Typo.h6" HtmlTag="h2">Integrity &amp; safety checks</MudText>
-        </div>
-        <p>
-            The server validates the package format and quotas, rejects unsafe or traversal paths, verifies every
-            file against its recorded SHA-256 digest, and publishes metadata transactionally.
-        </p>
-    </MudPaper>
-</div>
+<section class="rp-layout-strip" aria-label="Supported package paths and checks">
+    <div class="rp-layout-group">
+        <span class="rp-layout-label">Package paths</span>
+        <span class="rp-badge rp-badge-rust rp-badge-mono">cargo/index/</span>
+        <span class="rp-badge rp-badge-rust rp-badge-mono">cargo/crates/</span>
+        <span class="rp-badge rp-badge-teal rp-badge-mono">rustup/dist/</span>
+        <span class="rp-badge rp-badge-teal rp-badge-mono">rustup/static/</span>
+    </div>
+    <div class="rp-layout-group">
+        <span class="rp-layout-label">Checks</span>
+        <span class="rp-badge rp-badge-neutral">SHA-256</span>
+        <span class="rp-badge rp-badge-neutral">Path safety</span>
+        <span class="rp-badge rp-badge-neutral">Atomic commit</span>
+    </div>
+</section>
 
 @code {
     private IBrowserFile? selectedFile;
@@ -155,17 +217,50 @@
     private bool failed;
     private string? message;
     private long? importedPackageId;
+    private int activeStage;
+    private double uploadPercent;
     private readonly CancellationTokenSource lifetime = new();
+    private CancellationTokenSource? importCancellation;
 
     [CascadingParameter]
     private Task<AuthenticationState> AuthenticationStateTask { get; set; } = default!;
 
-    private void OnFileSelected(IBrowserFile file)
+    private string ActiveStageLabel
     {
-        selectedFile = file;
+        get
+        {
+            if (activeStage <= 1)
+            {
+                if (uploadPercent > 0 && uploadPercent < 100)
+                {
+                    return $"Uploading archive ({uploadPercent:0}%)…";
+                }
+
+                return "Uploading archive…";
+            }
+
+            if (activeStage == 2)
+            {
+                return "Validating manifest…";
+            }
+
+            if (activeStage == 3)
+            {
+                return "Verifying SHA-256 digests…";
+            }
+
+            return "Publishing metadata…";
+        }
+    }
+
+    private void OnFileSelected(InputFileChangeEventArgs args)
+    {
+        selectedFile = args.File;
         message = null;
         failed = false;
         importedPackageId = null;
+        uploadPercent = 0;
+        activeStage = 0;
     }
 
     private void ClearSelectedFile()
@@ -173,11 +268,21 @@
         selectedFile = null;
         message = null;
         failed = false;
+        uploadPercent = 0;
+        activeStage = 0;
+    }
+
+    private void CancelImport()
+    {
+        if (importCancellation is not null && !importCancellation.IsCancellationRequested)
+        {
+            importCancellation.Cancel();
+        }
     }
 
     private async Task ImportAsync()
     {
-        if (selectedFile is null)
+        if (selectedFile is null || importing)
         {
             return;
         }
@@ -186,16 +291,52 @@
         failed = false;
         message = null;
         importedPackageId = null;
+        activeStage = 1;
+        uploadPercent = 0;
+
+        if (importCancellation is not null)
+        {
+            importCancellation.Dispose();
+        }
+
+        importCancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        var token = importCancellation.Token;
+        var expectedBytes = selectedFile.Size;
+        var lastReportedPercent = -1;
 
         try
         {
             var actor = (await AuthenticationStateTask).User;
-            await using (var stream = selectedFile.OpenReadStream(Catalog.Limits.MaxPackageBytes, lifetime.Token))
+            await using (var rawStream = selectedFile.OpenReadStream(Catalog.Limits.MaxPackageBytes, token))
             {
-                var imported = await Catalog.ImportAsync(stream, selectedFile.Name, actor, lifetime.Token);
-                importedPackageId = imported.Id;
-                message = $"Imported package {imported.Id} with {imported.Manifest.Files.Count} files.";
-                selectedFile = null;
+                await using (var progressStream = new UploadProgressStream(rawStream, totalRead =>
+                {
+                    if (expectedBytes <= 0)
+                    {
+                        return;
+                    }
+
+                    var percent = (int)Math.Clamp(totalRead * 100L / expectedBytes, 0L, 100L);
+                    if (percent >= 100 && activeStage < 3)
+                    {
+                        uploadPercent = 100;
+                        activeStage = 3;
+                        _ = InvokeAsync(StateHasChanged);
+                    }
+                    else if (percent - lastReportedPercent >= 5)
+                    {
+                        lastReportedPercent = percent;
+                        uploadPercent = percent;
+                        _ = InvokeAsync(StateHasChanged);
+                    }
+                }))
+                {
+                    var imported = await Catalog.ImportAsync(progressStream, selectedFile.Name, actor, token);
+                    activeStage = 4;
+                    importedPackageId = imported.Id;
+                    message = $"Imported package #{imported.Id} ({imported.Manifest.Files.Count} files)";
+                    selectedFile = null;
+                }
             }
         }
         catch (OperationCanceledException)
@@ -211,32 +352,162 @@
         finally
         {
             importing = false;
+            if (importCancellation is not null)
+            {
+                importCancellation.Dispose();
+                importCancellation = null;
+            }
         }
     }
 
-    private static string FormatSize(long bytes)
+    private string GetStepClass(int step)
     {
-        if (bytes < 1024)
+        if (activeStage > step)
         {
-            return $"{bytes} B";
+            return "rp-step-done";
         }
 
-        if (bytes < 1024L * 1024L)
+        if (activeStage == step)
         {
-            return $"{bytes / 1024d:0.0} KB";
+            return "rp-step-active";
         }
 
-        if (bytes < 1024L * 1024L * 1024L)
+        return string.Empty;
+    }
+
+    private string GetStepMarker(int step)
+    {
+        if (activeStage > step)
         {
-            return $"{bytes / 1024d / 1024d:0.0} MB";
+            return "✓";
         }
 
-        return $"{bytes / 1024d / 1024d / 1024d:0.2} GB";
+        return step.ToString();
     }
 
     public void Dispose()
     {
+        if (importCancellation is not null)
+        {
+            importCancellation.Cancel();
+            importCancellation.Dispose();
+            importCancellation = null;
+        }
+
         lifetime.Cancel();
         lifetime.Dispose();
+    }
+
+    private sealed class UploadProgressStream : Stream
+    {
+        private readonly Stream inner;
+        private readonly Action<long> onProgress;
+        private long totalRead;
+
+        public UploadProgressStream(Stream inner, Action<long> onProgress)
+        {
+            this.inner = inner;
+            this.onProgress = onProgress;
+        }
+
+        public override bool CanRead
+        {
+            get
+            {
+                return inner.CanRead;
+            }
+        }
+
+        public override bool CanSeek
+        {
+            get
+            {
+                return false;
+            }
+        }
+
+        public override bool CanWrite
+        {
+            get
+            {
+                return false;
+            }
+        }
+
+        public override long Length
+        {
+            get
+            {
+                return inner.Length;
+            }
+        }
+
+        public override long Position
+        {
+            get
+            {
+                return inner.Position;
+            }
+            set
+            {
+                throw new NotSupportedException();
+            }
+        }
+
+        public override void Flush()
+        {
+            inner.Flush();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var read = inner.Read(buffer, offset, count);
+            if (read > 0)
+            {
+                totalRead += read;
+                onProgress(totalRead);
+            }
+
+            return read;
+        }
+
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            var read = await inner.ReadAsync(buffer, offset, count, cancellationToken);
+            if (read > 0)
+            {
+                totalRead += read;
+                onProgress(totalRead);
+            }
+
+            return read;
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var read = await inner.ReadAsync(buffer, cancellationToken);
+            if (read > 0)
+            {
+                totalRead += read;
+                onProgress(totalRead);
+            }
+
+            return read;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override void SetLength(long value)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            throw new NotSupportedException();
+        }
     }
 }

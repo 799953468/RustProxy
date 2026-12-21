@@ -1,52 +1,136 @@
+@implements IDisposable
 @inject RustProxy.Server.Services.PackageCatalog Catalog
+@inject NavigationManager Navigation
 
-<div class="nav-shell">
-    <div class="nav-section-label">Registry console</div>
-    <MudNavMenu Color="Color.Primary" aria-label="Navigation Menu" Class="console-navmenu">
-        <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Inventory2">
-            Package catalog
-        </MudNavLink>
-        <MudNavLink Href="import" Icon="@Icons.Material.Filled.UploadFile">
-            Import package
-        </MudNavLink>
-        <MudNavLink Href="client-config" Icon="@Icons.Material.Filled.Terminal">
-            Client config
-        </MudNavLink>
-    </MudNavMenu>
+<div class="rp-rail">
+    <a href="/" class="rp-rail-brand">
+        <span class="rp-brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2L3 7l9 5 9-5-9-5z"/>
+                <path d="M3 17l9 5 9-5"/>
+                <path d="M3 12l9 5 9-5"/>
+            </svg>
+        </span>
+        <span class="rp-brand-wordmark">
+            <span class="rp-brand-name">RustProxy</span>
+            <span class="rp-brand-pill">Mirror</span>
+        </span>
+    </a>
 
-    <div class="nav-footer">
-        <div class="nav-footer-card">
-            <div class="nav-footer-head">
-                <span class="status-dot @StatusDotClass" aria-hidden="true"></span>
+    <div class="rp-rail-label">Registry console</div>
+    <nav class="rp-rail-nav" aria-label="Navigation Menu">
+        <a href="/" class="rp-rail-link @(IsCatalogActive ? "active" : string.Empty)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+                <path d="m3.3 7 8.7 5 8.7-5"/>
+                <path d="M12 22V12"/>
+            </svg>
+            <span>Package catalog</span>
+        </a>
+        <NavLink href="import" class="rp-rail-link" ActiveClass="active">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span>Import package</span>
+        </NavLink>
+        <NavLink href="client-config" class="rp-rail-link" ActiveClass="active">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="4 17 10 11 4 5"/>
+                <line x1="12" y1="19" x2="20" y2="19"/>
+            </svg>
+            <span>Client config</span>
+        </NavLink>
+    </nav>
+
+    <div class="rp-rail-endpoints">
+        <div class="rp-rail-label">Served routes</div>
+        <div class="rp-endpoint-row">
+            <code>/cargo/index/</code>
+            <span class="rp-endpoint-tag rp-endpoint-tag-cargo">CRG</span>
+        </div>
+        <div class="rp-endpoint-row">
+            <code>/rustup/dist/</code>
+            <span class="rp-endpoint-tag rp-endpoint-tag-rustup">RUP</span>
+        </div>
+    </div>
+
+    <div class="rp-rail-footer">
+        <div class="rp-rail-status-card">
+            <div class="rp-rail-status-head">
+                <span class="rp-status-dot @StatusDotClass" aria-hidden="true"></span>
                 <span>Offline Mirror</span>
             </div>
-            <p class="nav-footer-desc">
-                Cargo sparse index &amp; rustup distribution server for air-gapped networks.
-            </p>
-            <a href="/health/ready" target="_blank" class="nav-footer-link">
+            <a href="/health/ready" target="_blank" class="rp-rail-status-link">
                 <span>Readiness probe</span>
-                <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small"/>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                    <polyline points="15 3 21 3 21 9"/>
+                    <line x1="10" y1="14" x2="21" y2="3"/>
+                </svg>
             </a>
         </div>
     </div>
 </div>
 
 @code {
+    private bool IsCatalogActive
+    {
+        get
+        {
+            var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
+            var queryIndex = relative.IndexOfAny(['?', '#']);
+            if (queryIndex >= 0)
+            {
+                relative = relative[..queryIndex];
+            }
+
+            relative = relative.Trim('/');
+            if (string.IsNullOrEmpty(relative))
+            {
+                return true;
+            }
+
+            if (relative.StartsWith("packages/", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return false;
+        }
+    }
+
     private string StatusDotClass
     {
         get
         {
             if (Catalog.AuditFailures < 0)
             {
-                return "status-dot-checking";
+                return "rp-status-dot-checking";
             }
 
             if (Catalog.AuditFailures == 0)
             {
-                return "status-dot-ready";
+                return "rp-status-dot-ready";
             }
 
-            return "status-dot-error";
+            return "rp-status-dot-error";
         }
+    }
+
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= HandleLocationChanged;
     }
 }

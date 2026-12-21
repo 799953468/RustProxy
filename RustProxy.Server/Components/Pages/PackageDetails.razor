@@ -1,197 +1,397 @@
 @page "/packages/{Id:long}"
-@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "Administrator")]
+@attribute [Authorize(Policy = "Administrator")]
+@implements IAsyncDisposable
 @using RustProxy.Core.Package
-@inject RustProxy.Server.Services.PackageCatalog Catalog
+@using RustProxy.Server.Services
+@inject PackageCatalog Catalog
+@inject IJSRuntime Js
+@inject ISnackbar Snackbar
 
 <PageTitle>Package @Id / RustProxy</PageTitle>
 
-@if (package is null)
+@if (isLoading)
 {
-    <MudPaper Outlined="true" Class="state-card">
-        <div class="empty-icon" aria-hidden="true">
-            <MudIcon Icon="@Icons.Material.Filled.SearchOff" Size="Size.Large"/>
-        </div>
-        <MudText Typo="Typo.h5" HtmlTag="h1">Source not found</MudText>
-        <p>Package <code>@Id</code> does not exist in this registry.</p>
-        <MudButton Color="Color.Primary"
-                   Variant="Variant.Filled"
-                   Href="/"
-                   StartIcon="@Icons.Material.Filled.ArrowBack">
-            Back to sources
-        </MudButton>
-    </MudPaper>
-}
-else
-{
-    <nav class="breadcrumb-bar" aria-label="Breadcrumb">
-        <a href="/" class="breadcrumb-link">Sources</a>
-        <span class="breadcrumb-sep" aria-hidden="true">/</span>
-        <span class="breadcrumb-current">Package @Id</span>
-    </nav>
-
-    <section class="page-hero">
-        <div class="page-hero-copy">
-            <span class="page-eyebrow">Imported package record</span>
-            <MudText Typo="Typo.h4" HtmlTag="h1" Class="page-title">@DisplayTitle</MudText>
-            <div class="detail-chips">
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary">
-                    @package.CargoDependencies.Count Cargo dependencies
-                </MudChip>
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary">
-                    @package.Toolchains.Count toolchains
-                </MudChip>
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
-                    @fileCount files
-                </MudChip>
-                @if (!string.IsNullOrWhiteSpace(package.Source))
-                {
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
-                        Source: @package.Source
-                    </MudChip>
-                }
+    <section class="rp-page-header rp-page-header-start" aria-busy="true" aria-label="Loading package details">
+        <div class="rp-page-title-block">
+            <span class="rp-skeleton-line" style="width: 260px; height: 26px;"></span>
+            <div class="rp-page-meta">
+                <span class="rp-skeleton-line" style="width: 96px; height: 22px;"></span>
+                <span class="rp-skeleton-line" style="width: 92px; height: 22px;"></span>
+                <span class="rp-skeleton-line" style="width: 84px; height: 22px;"></span>
+                <span class="rp-skeleton-line" style="width: 140px; height: 22px;"></span>
             </div>
-        </div>
-        <div class="page-hero-actions">
-            <MudButton Color="Color.Primary"
-                       Variant="Variant.Filled"
-                       Href="@($"/packages/{Id}/manifest.json")"
-                       Target="_blank"
-                       StartIcon="@Icons.Material.Filled.Download">
-                Download manifest
-            </MudButton>
         </div>
     </section>
 
-    <div class="split-grid">
-        <MudPaper Outlined="true" Class="section-card">
-                <div class="section-card-head">
-                    <div>
-                        <MudText Typo="Typo.h6" HtmlTag="h2">Cargo dependencies</MudText>
-                        <MudText Typo="Typo.caption" Class="section-subcopy">
-                            Crates included in this package manifest
-                        </MudText>
-                    </div>
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary">
-                        @cargoDependencies.Count crates
-                    </MudChip>
-                </div>
+    <section class="rp-split-7-5">
+        <div class="rp-panel">
+            <div class="rp-panel-head">
+                <h2 class="rp-panel-title">Cargo dependencies</h2>
+            </div>
+            <div class="rp-skeleton-block">
+                <span class="rp-skeleton-line" style="width: 92%; height: 22px;"></span>
+                <span class="rp-skeleton-line" style="width: 84%; height: 22px;"></span>
+                <span class="rp-skeleton-line" style="width: 96%; height: 22px;"></span>
+            </div>
+        </div>
 
-                @if (cargoDependencies.Count == 0)
-                {
-                    <div class="empty-panel empty-panel-compact">
-                        <p>No Cargo metadata recorded for this package.</p>
-                    </div>
-                }
-                else
-                {
-                    <div class="detail-scroll-list">
-                        @foreach (var dependency in cargoDependencies)
-                        {
-                            <div class="crate-row">
-                                <span class="crate-name" title="@dependency.Name">@dependency.Name</span>
-                                <div class="crate-versions">
-                                    @foreach (var version in dependency.Versions)
+        <div class="rp-panel">
+            <div class="rp-panel-head">
+                <h2 class="rp-panel-title">Toolchains</h2>
+            </div>
+            <div class="rp-skeleton-block">
+                <span class="rp-skeleton-line" style="width: 100%; height: 50px;"></span>
+                <span class="rp-skeleton-line" style="width: 100%; height: 50px;"></span>
+            </div>
+        </div>
+    </section>
+
+    <section class="rp-panel">
+        <div class="rp-panel-head">
+            <h2 class="rp-panel-title">Stored source files</h2>
+        </div>
+        <div class="rp-skeleton-block">
+            <span class="rp-skeleton-line" style="width: 100%; height: 28px;"></span>
+            <span class="rp-skeleton-line" style="width: 100%; height: 28px;"></span>
+            <span class="rp-skeleton-line" style="width: 100%; height: 28px;"></span>
+            <span class="rp-skeleton-line" style="width: 100%; height: 28px;"></span>
+        </div>
+    </section>
+}
+else if (package is null)
+{
+    <section class="rp-state-card">
+        <EmptyState Title="@($"Package #{Id} not found")"
+                    Icon="search"
+                    Tone="rust"
+                    ActionText="Back to sources"
+                    ActionHref="/"/>
+    </section>
+}
+else
+{
+    <PageHeader Title="@DisplayTitle" SecondaryTag="@($"#{Id}")">
+        <MetaContent>
+            <span class="rp-badge rp-badge-rust rp-badge-mono">@package.CargoDependencies.Count Cargo deps</span>
+            <span class="rp-badge rp-badge-teal rp-badge-mono">@package.Toolchains.Count toolchains</span>
+            <span class="rp-badge rp-badge-neutral rp-badge-mono">@allFiles.Count.ToString("N0") files</span>
+            <span class="rp-badge rp-badge-neutral rp-badge-mono">v@(package.FormatVersion)</span>
+            <span class="rp-badge rp-badge-neutral rp-badge-mono">@package.CreatedAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm") UTC</span>
+            @if (!string.IsNullOrWhiteSpace(package.Source))
+            {
+                <span class="rp-badge rp-badge-neutral rp-badge-mono" title="@package.Source">@package.Source</span>
+            }
+        </MetaContent>
+        <Actions>
+            <a href="/" class="rp-btn rp-btn-secondary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="19" y1="12" x2="5" y2="12"/>
+                    <polyline points="12 19 5 12 12 5"/>
+                </svg>
+                <span>Back to sources</span>
+            </a>
+            <a href="@($"/packages/{Id}/manifest.json")" target="_blank" class="rp-btn rp-btn-primary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span>Download manifest</span>
+            </a>
+        </Actions>
+    </PageHeader>
+
+    <section class="rp-split-7-5">
+        <div class="rp-panel">
+            <div class="rp-panel-head">
+                <h2 class="rp-panel-title">Cargo dependencies</h2>
+                <div class="rp-panel-head-tools">
+                    @if (cargoDependencies.Count > 0)
+                    {
+                        <div class="rp-mini-search">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="11" cy="11" r="8"/>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                            </svg>
+                            <input type="text"
+                                   placeholder="Filter crates..."
+                                   aria-label="Filter Cargo crates"
+                                   value="@crateQuery"
+                                   @oninput="OnCrateQueryInput"/>
+                            @if (!string.IsNullOrEmpty(crateQuery))
+                            {
+                                <button type="button"
+                                        class="rp-row-icon-btn"
+                                        title="Clear crate filter"
+                                        aria-label="Clear crate filter"
+                                        @onclick="ClearCrateQuery">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <line x1="18" y1="6" x2="6" y2="18"/>
+                                        <line x1="6" y1="6" x2="18" y2="18"/>
+                                    </svg>
+                                </button>
+                            }
+                        </div>
+                    }
+                    <span class="rp-badge rp-badge-rust rp-badge-mono">@CrateCountBadge</span>
+                </div>
+            </div>
+
+            @if (cargoDependencies.Count == 0)
+            {
+                <EmptyState Title="No Cargo dependencies" Icon="crate" Tone="rust" Compact="true"/>
+            }
+            else if (filteredCargoDependencies.Count == 0)
+            {
+                <EmptyState Title="@($"No crates match \"{crateQuery}\"")" Icon="search" Compact="true">
+                    <button type="button" class="rp-btn rp-btn-secondary rp-btn-sm" @onclick="ClearCrateQuery">
+                        Clear filter
+                    </button>
+                </EmptyState>
+            }
+            else
+            {
+                <div class="rp-virtual-box">
+                    <Virtualize Items="filteredCargoDependencies" Context="dependency" ItemSize="44">
+                        <div class="rp-crate-row">
+                            <div class="rp-crate-name-wrap">
+                                <span class="rp-crate-dot" aria-hidden="true"></span>
+                                <span class="rp-crate-name" title="@dependency.Name">@dependency.Name</span>
+                            </div>
+                            <div class="rp-crate-right">
+                                <div class="rp-crate-versions">
+                                    @if (dependency.HiddenVersionCount > 0)
                                     {
-                                        <code class="version-tag">@version</code>
+                                        <span class="rp-ver-pill" title="@string.Join(", ", dependency.Versions)">+@dependency.HiddenVersionCount</span>
+                                    }
+                                    @for (var index = 0; index < dependency.VisibleVersions.Count; index++)
+                                    {
+                                        var version = dependency.VisibleVersions[index];
+                                        var isLatest = index == dependency.VisibleVersions.Count - 1;
+                                        <span class="rp-ver-pill @(isLatest ? "rp-ver-pill-latest" : string.Empty)">@version</span>
                                     }
                                 </div>
                             </div>
-                        }
-                    </div>
-                }
-        </MudPaper>
-
-        <MudPaper Outlined="true" Class="section-card">
-                <div class="section-card-head">
-                    <div>
-                        <MudText Typo="Typo.h6" HtmlTag="h2">Toolchains</MudText>
-                        <MudText Typo="Typo.caption" Class="section-subcopy">
-                            Rustup distributions bundled in this archive
-                        </MudText>
-                    </div>
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary">
-                        @package.Toolchains.Count targets
-                    </MudChip>
+                        </div>
+                    </Virtualize>
                 </div>
+            }
+        </div>
 
-                @if (package.Toolchains.Count == 0)
-                {
-                    <div class="empty-panel empty-panel-compact">
-                        <p>No rustup toolchains recorded for this package.</p>
-                    </div>
-                }
-                else
-                {
-                    <div class="toolchain-list">
-                        @foreach (var toolchain in package.Toolchains)
-                        {
-                            <div class="toolchain-item toolchain-item-static">
-                                <div class="toolchain-badge" aria-hidden="true">
-                                    <MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small"/>
-                                </div>
-                                <div class="toolchain-meta">
-                                    <strong>@toolchain.Version</strong>
-                                    <code>@toolchain.Target</code>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                }
-        </MudPaper>
-    </div>
-
-    <MudPaper Outlined="true" Class="section-card">
-        <div class="section-card-head">
-            <div>
-                <MudText Typo="Typo.h6" HtmlTag="h2">Stored source files</MudText>
-                <MudText Typo="Typo.caption" Class="section-subcopy">
-                    Immutable objects addressed by content SHA-256
-                </MudText>
+        <div class="rp-panel">
+            <div class="rp-panel-head">
+                <h2 class="rp-panel-title">Toolchains</h2>
+                <span class="rp-badge rp-badge-teal rp-badge-mono">@package.Toolchains.Count targets</span>
             </div>
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
-                @fileCount entries
-            </MudChip>
-        </div>
 
-        <div class="file-table-head" aria-hidden="true">
-            <span>Type</span>
-            <span>Path</span>
-            <span class="file-col-right">Size</span>
-            <span class="file-col-right">SHA-256</span>
-        </div>
-
-        <div class="virtual-list-box virtual-file-box">
-            <Virtualize TItem="PackageFile"
-                        ItemComparer="FileComparer.Instance"
-                        @ref="fileList"
-                        ItemsProvider="LoadFiles"
-                        Context="file"
-                        ItemSize="44">
-                <div class="file-row">
-                    <span class="file-kind @(file.Path.StartsWith("cargo/") ? "file-kind-cargo" : "file-kind-rustup")">
-                        @(file.Path.StartsWith("cargo/") ? "CRG" : "RUP")
-                    </span>
-                    <span class="file-path" title="@file.Path">@file.Path</span>
-                    <span class="file-size file-col-right">@FormatSize(file.Length)</span>
-                    <code class="file-hash file-col-right" title="@file.Sha256">
-                        @file.Sha256[..Math.Min(12, file.Sha256.Length)]…
-                    </code>
+            @if (package.Toolchains.Count == 0)
+            {
+                <EmptyState Title="No toolchains" Icon="toolchain" Tone="teal" Compact="true"/>
+            }
+            else
+            {
+                <div class="rp-toolchain-stack">
+                    @foreach (var toolchain in package.Toolchains)
+                    {
+                        <div class="rp-toolchain-row">
+                            <span class="rp-toolchain-icon" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="4" y="4" width="16" height="16" rx="2"/>
+                                    <rect x="9" y="9" width="6" height="6"/>
+                                </svg>
+                            </span>
+                            <span class="rp-toolchain-info">
+                                <span class="rp-toolchain-ver">@toolchain.Version</span>
+                                <code class="rp-toolchain-triple" title="@toolchain.Target">@toolchain.Target</code>
+                            </span>
+                            <span class="rp-badge rp-badge-ready">Verified</span>
+                        </div>
+                    }
                 </div>
-            </Virtualize>
+            }
         </div>
-    </MudPaper>
+    </section>
+
+    <section class="rp-panel">
+        <div class="rp-panel-head">
+            <h2 class="rp-panel-title">Stored source files</h2>
+            <span class="rp-badge rp-badge-neutral rp-badge-mono">@FileCountBadge</span>
+        </div>
+
+        @if (allFiles.Count == 0)
+        {
+            <EmptyState Title="No stored files" Icon="crate" Tone="rust" Compact="true"/>
+        }
+        else
+        {
+            <div class="rp-search-bar">
+                <div class="rp-search-field" style="max-width: 360px;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"/>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    </svg>
+                    <input type="text"
+                           placeholder="Filter by path or SHA-256..."
+                           aria-label="Filter stored files by path or SHA-256"
+                           value="@fileQuery"
+                           @oninput="OnFileQueryInput"/>
+                    @if (!string.IsNullOrEmpty(fileQuery))
+                    {
+                        <button type="button"
+                                class="rp-row-icon-btn"
+                                title="Clear file filter"
+                                aria-label="Clear file filter"
+                                @onclick="ClearFileQuery">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18"/>
+                                <line x1="6" y1="6" x2="18" y2="18"/>
+                            </svg>
+                        </button>
+                    }
+                </div>
+
+                <div class="rp-filter-pills" role="group" aria-label="Filter file type">
+                    <button type="button"
+                            class="rp-filter-pill @(selectedFileKind == FileKindFilter.All ? "active" : string.Empty)"
+                            @onclick="() => SelectFileKind(FileKindFilter.All)">
+                        All (@allFiles.Count.ToString("N0"))
+                    </button>
+                    <button type="button"
+                            class="rp-filter-pill @(selectedFileKind == FileKindFilter.Cargo ? "active" : string.Empty)"
+                            @onclick="() => SelectFileKind(FileKindFilter.Cargo)">
+                        Cargo (@cargoFileCount.ToString("N0"))
+                    </button>
+                    <button type="button"
+                            class="rp-filter-pill @(selectedFileKind == FileKindFilter.Rustup ? "active" : string.Empty)"
+                            @onclick="() => SelectFileKind(FileKindFilter.Rustup)">
+                        Rustup (@rustupFileCount.ToString("N0"))
+                    </button>
+                </div>
+            </div>
+
+            @if (filteredFiles.Count == 0)
+            {
+                <EmptyState Title="No matching files" Icon="search" Compact="true">
+                    <button type="button" class="rp-btn rp-btn-secondary rp-btn-sm" @onclick="ResetFileFilters">
+                        Reset filters
+                    </button>
+                </EmptyState>
+            }
+            else
+            {
+                <div class="rp-file-table-head">
+                    <span>Type</span>
+                    <span>Path</span>
+                    <span class="rp-col-right">Size</span>
+                    <span class="rp-col-right">SHA-256</span>
+                    <span class="rp-col-right">File</span>
+                </div>
+
+                <div class="rp-virtual-files">
+                    <Virtualize Items="filteredFiles" Context="file" ItemSize="42">
+                        @{
+                            var isCargo = IsCargoPath(file.Path);
+                        }
+                        <div class="rp-file-row">
+                            <span class="rp-file-kind @(isCargo ? "rp-file-kind-cargo" : "rp-file-kind-rustup")">
+                                @(isCargo ? "CRG" : "RUP")
+                            </span>
+                            <span class="rp-file-path" title="@file.Path">@file.Path</span>
+                            <span class="rp-file-size">@ByteSizeFormatter.Format(file.Length)</span>
+                            <span class="rp-hash-cell">
+                                <code class="rp-file-hash" title="@file.Sha256">@ShortHash(file.Sha256)</code>
+                                <button type="button"
+                                        class="rp-row-icon-btn"
+                                        title="Copy full SHA-256"
+                                        aria-label="@($"Copy SHA-256 for {file.Path}")"
+                                        @onclick="() => CopyHashAsync(file)">
+                                    @if (string.Equals(copiedHashPath, file.Path, StringComparison.Ordinal))
+                                    {
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--rp-ready)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <polyline points="20 6 9 17 4 12"/>
+                                        </svg>
+                                    }
+                                    else
+                                    {
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect x="9" y="9" width="13" height="13" rx="2"/>
+                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                                        </svg>
+                                    }
+                                </button>
+                            </span>
+                            <div class="rp-col-right">
+                                <a href="@BuildFileDownloadHref(file.Path)"
+                                   target="_blank"
+                                   class="rp-row-icon-btn"
+                                   title="Download file"
+                                   aria-label="@($"Download {file.Path}")">
+                                    <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                        <polyline points="7 10 12 15 17 10"/>
+                                        <line x1="12" y1="15" x2="12" y2="3"/>
+                                    </svg>
+                                </a>
+                            </div>
+                        </div>
+                    </Virtualize>
+                </div>
+            }
+        }
+    </section>
 }
 
 @code {
     [Parameter]
     public long Id { get; set; }
 
+    private bool isLoading = true;
     private PackageManifest? package;
-    private int fileCount;
-    private Virtualize<PackageFile>? fileList;
     private List<CargoDependencyGroup> cargoDependencies = [];
+    private List<CargoDependencyGroup> filteredCargoDependencies = [];
+    private List<PackageFile> allFiles = [];
+    private List<PackageFile> filteredFiles = [];
+    private int cargoFileCount;
+    private int rustupFileCount;
+    private string crateQuery = string.Empty;
+    private string fileQuery = string.Empty;
+    private FileKindFilter selectedFileKind = FileKindFilter.All;
+    private string? copiedHashPath;
+    private IJSObjectReference? module;
 
-    private sealed record CargoDependencyGroup(string Name, List<string> Versions);
+    private enum FileKindFilter
+    {
+        All,
+        Cargo,
+        Rustup
+    }
+
+    private sealed class CargoDependencyGroup
+    {
+        public CargoDependencyGroup(string name, List<string> versions)
+        {
+            Name = name;
+            Versions = versions;
+            if (versions.Count > 3)
+            {
+                HiddenVersionCount = versions.Count - 2;
+                VisibleVersions = versions.GetRange(versions.Count - 2, 2);
+            }
+            else
+            {
+                HiddenVersionCount = 0;
+                VisibleVersions = versions;
+            }
+        }
+
+        public string Name { get; }
+
+        public List<string> Versions { get; }
+
+        public List<string> VisibleVersions { get; }
+
+        public int HiddenVersionCount { get; }
+    }
 
     private string DisplayTitle
     {
@@ -199,77 +399,289 @@ else
         {
             if (package is not null && !string.IsNullOrWhiteSpace(package.Name))
             {
-                return $"{package.Name} (#{Id})";
+                return package.Name;
             }
 
             return $"Package {Id}";
         }
     }
 
-    private sealed class FileComparer : IEqualityComparer<PackageFile>
+    private string CrateCountBadge
     {
-        public static readonly FileComparer Instance = new();
-
-        public bool Equals(PackageFile? left, PackageFile? right)
+        get
         {
-            return left?.Path == right?.Path && left?.Sha256 == right?.Sha256;
+            if (string.IsNullOrWhiteSpace(crateQuery))
+            {
+                return $"{cargoDependencies.Count} crates";
+            }
+
+            return $"{filteredCargoDependencies.Count} / {cargoDependencies.Count}";
         }
+    }
 
-        public int GetHashCode(PackageFile file)
+    private string FileCountBadge
+    {
+        get
         {
-            return HashCode.Combine(file.Path, file.Sha256);
+            if (string.IsNullOrWhiteSpace(fileQuery) && selectedFileKind == FileKindFilter.All)
+            {
+                return $"{allFiles.Count.ToString("N0")} entries";
+            }
+
+            return $"{filteredFiles.Count.ToString("N0")} / {allFiles.Count.ToString("N0")}";
         }
     }
 
     protected override async Task OnParametersSetAsync()
     {
-        package = await Catalog.FindAsync(Id, includeFiles: false);
-        fileCount = await Catalog.CountFilesAsync(Id);
+        isLoading = true;
+        crateQuery = string.Empty;
+        fileQuery = string.Empty;
+        selectedFileKind = FileKindFilter.All;
+        copiedHashPath = null;
 
-        if (package is null)
+        try
         {
-            cargoDependencies = [];
-        }
-        else
-        {
+            package = await Catalog.FindAsync(Id, includeFiles: true);
+            if (package is null)
+            {
+                cargoDependencies = [];
+                filteredCargoDependencies = [];
+                allFiles = [];
+                filteredFiles = [];
+                cargoFileCount = 0;
+                rustupFileCount = 0;
+                return;
+            }
+
             cargoDependencies = package.CargoDependencies
                 .GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(group => new CargoDependencyGroup(
-                    group.Key,
-                    group.Select(item => item.Version).Distinct().Order(StringComparer.Ordinal).ToList()))
+                .Select(group =>
+                {
+                    var versions = group
+                        .Select(item => item.Version)
+                        .Distinct(StringComparer.Ordinal)
+                        .ToList();
+                    versions.Sort(CompareVersions);
+                    return new CargoDependencyGroup(group.Key, versions);
+                })
                 .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-        }
 
-        if (fileList is not null)
+            allFiles = package.Files;
+            cargoFileCount = 0;
+            rustupFileCount = 0;
+            foreach (var file in allFiles)
+            {
+                if (IsCargoPath(file.Path))
+                {
+                    cargoFileCount++;
+                }
+                else
+                {
+                    rustupFileCount++;
+                }
+            }
+
+            RebuildFilteredCrates();
+            RebuildFilteredFiles();
+        }
+        finally
         {
-            await fileList.RefreshDataAsync();
+            isLoading = false;
         }
     }
 
-    private async ValueTask<ItemsProviderResult<PackageFile>> LoadFiles(ItemsProviderRequest request)
+    private void OnCrateQueryInput(ChangeEventArgs args)
     {
-        if (request.Count == 0)
-        {
-            return new ItemsProviderResult<PackageFile>([], fileCount);
-        }
-
-        var files = await Catalog.GetFilesAsync(Id, request.StartIndex, Math.Min(request.Count, 500), request.CancellationToken);
-        return new ItemsProviderResult<PackageFile>(files, fileCount);
+        crateQuery = args.Value?.ToString() ?? string.Empty;
+        RebuildFilteredCrates();
     }
 
-    private static string FormatSize(long bytes)
+    private void ClearCrateQuery()
     {
-        if (bytes < 1024)
+        crateQuery = string.Empty;
+        RebuildFilteredCrates();
+    }
+
+    private void RebuildFilteredCrates()
+    {
+        if (string.IsNullOrWhiteSpace(crateQuery))
         {
-            return $"{bytes} B";
+            filteredCargoDependencies = cargoDependencies;
+            return;
         }
 
-        if (bytes < 1024 * 1024)
+        var term = crateQuery.Trim();
+        filteredCargoDependencies = cargoDependencies
+            .Where(item =>
+                item.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                item.Versions.Any(version => version.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+    }
+
+    private void OnFileQueryInput(ChangeEventArgs args)
+    {
+        fileQuery = args.Value?.ToString() ?? string.Empty;
+        RebuildFilteredFiles();
+    }
+
+    private void ClearFileQuery()
+    {
+        fileQuery = string.Empty;
+        RebuildFilteredFiles();
+    }
+
+    private void SelectFileKind(FileKindFilter filter)
+    {
+        selectedFileKind = filter;
+        RebuildFilteredFiles();
+    }
+
+    private void ResetFileFilters()
+    {
+        fileQuery = string.Empty;
+        selectedFileKind = FileKindFilter.All;
+        RebuildFilteredFiles();
+    }
+
+    private void RebuildFilteredFiles()
+    {
+        IEnumerable<PackageFile> query = allFiles;
+
+        if (selectedFileKind == FileKindFilter.Cargo)
         {
-            return $"{bytes / 1024d:0.0} KB";
+            query = query.Where(file => IsCargoPath(file.Path));
+        }
+        else if (selectedFileKind == FileKindFilter.Rustup)
+        {
+            query = query.Where(file => !IsCargoPath(file.Path));
         }
 
-        return $"{bytes / 1024d / 1024d:0.0} MB";
+        if (!string.IsNullOrWhiteSpace(fileQuery))
+        {
+            var term = fileQuery.Trim();
+            query = query.Where(file =>
+                file.Path.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                file.Sha256.Contains(term, StringComparison.OrdinalIgnoreCase));
+        }
+
+        filteredFiles = query.ToList();
+    }
+
+    private async Task CopyHashAsync(PackageFile file)
+    {
+        try
+        {
+            if (module is null)
+            {
+                module = await Js.InvokeAsync<IJSObjectReference>("import", "./platform-detector.js");
+            }
+
+            var copied = await module.InvokeAsync<bool>("copyText", file.Sha256);
+            if (copied)
+            {
+                copiedHashPath = file.Path;
+                Snackbar.Add("SHA-256 checksum copied to clipboard.", Severity.Success);
+                StateHasChanged();
+
+                await Task.Delay(1500);
+                if (string.Equals(copiedHashPath, file.Path, StringComparison.Ordinal))
+                {
+                    copiedHashPath = null;
+                    StateHasChanged();
+                }
+            }
+            else
+            {
+                Snackbar.Add("Could not copy SHA-256 checksum.", Severity.Warning);
+            }
+        }
+        catch (JSException)
+        {
+            Snackbar.Add("Clipboard access is unavailable in this browser context.", Severity.Warning);
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    private string BuildFileDownloadHref(string relativePath)
+    {
+        var segments = relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var encodedSegments = new string[segments.Length];
+        for (var index = 0; index < segments.Length; index++)
+        {
+            encodedSegments[index] = Uri.EscapeDataString(segments[index]);
+        }
+
+        return $"/packages/{Id}/{string.Join("/", encodedSegments)}";
+    }
+
+    private static bool IsCargoPath(string path)
+    {
+        return path.StartsWith("cargo/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ShortHash(string sha256)
+    {
+        if (sha256.Length <= 12)
+        {
+            return sha256;
+        }
+
+        return $"{sha256[..12]}…";
+    }
+
+    private static int CompareVersions(string left, string right)
+    {
+        var leftParts = left.Split('.', '-', '+');
+        var rightParts = right.Split('.', '-', '+');
+        var maxLength = Math.Max(leftParts.Length, rightParts.Length);
+        for (var index = 0; index < maxLength; index++)
+        {
+            if (index >= leftParts.Length)
+            {
+                return -1;
+            }
+
+            if (index >= rightParts.Length)
+            {
+                return 1;
+            }
+
+            var leftIsNumber = int.TryParse(leftParts[index], out var leftNumber);
+            var rightIsNumber = int.TryParse(rightParts[index], out var rightNumber);
+            int comparison;
+            if (leftIsNumber && rightIsNumber)
+            {
+                comparison = leftNumber.CompareTo(rightNumber);
+            }
+            else
+            {
+                comparison = StringComparer.OrdinalIgnoreCase.Compare(leftParts[index], rightParts[index]);
+            }
+
+            if (comparison != 0)
+            {
+                return comparison;
+            }
+        }
+
+        return StringComparer.Ordinal.Compare(left, right);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is not null)
+        {
+            try
+            {
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
     }
 }
