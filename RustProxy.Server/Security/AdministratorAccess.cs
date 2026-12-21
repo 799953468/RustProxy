@@ -12,11 +12,6 @@ public sealed class AdministratorAccess(ISqlSugarClient database)
 {
     public const string SchemeName = "Administrator";
 
-    internal static bool AllowsLogin(HttpContext context)
-    {
-        return context.Request.IsHttps || (context.Connection.RemoteIpAddress is { } address && System.Net.IPAddress.IsLoopback(address));
-    }
-
     private const string StampClaim = "rustproxy:administrator-credential";
     private readonly byte[] _stampKey = RandomNumberGenerator.GetBytes(32);
 

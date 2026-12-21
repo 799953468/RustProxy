@@ -40,7 +40,7 @@ Imported source files are stored as verified objects under `data/objects` relati
 
 ### Administrator access
 
-Sign in at `/import` with username `admin` and initial password `admin`. The SQLite metadata database stores the salted password hash. Remote administration requires HTTPS.
+Sign in at `/login` with username `admin` and initial password `admin`. The SQLite metadata database stores the salted password hash. Reverse proxies should forward `X-Forwarded-For` and `X-Forwarded-Proto` headers when terminating TLS.
 
 `PublicBaseUrl` can specify the externally visible HTTP(S) base URL when a reverse proxy changes the origin or path prefix. The generated Cargo download URLs use this setting; otherwise they use the request origin.
 

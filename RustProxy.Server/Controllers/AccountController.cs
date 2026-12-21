@@ -11,11 +11,6 @@ public sealed class AccountController(AdministratorAccess access) : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login([FromForm] string? username, [FromForm] string? password, [FromForm] string? returnUrl = null)
     {
-        if (!AdministratorAccess.AllowsLogin(HttpContext))
-        {
-            return StatusCode(StatusCodes.Status403Forbidden);
-        }
-
         var actor = access.Authenticate(username ?? string.Empty, password ?? string.Empty);
         if (actor is null)
         {
@@ -23,7 +18,23 @@ public sealed class AccountController(AdministratorAccess access) : Controller
         }
 
         await HttpContext.SignInAsync(AdministratorAccess.SchemeName, actor);
-        return LocalRedirect(Url.IsLocalUrl(returnUrl) ? returnUrl! : "~/");
+        return LocalRedirect(ResolveReturnUrl(returnUrl));
+
+        string ResolveReturnUrl(string? candidate)
+        {
+            if (string.IsNullOrWhiteSpace(candidate) || !Url.IsLocalUrl(candidate))
+            {
+                return "~/";
+            }
+
+            var path = candidate.Split('?', '#')[0].TrimEnd('/');
+            if (string.Equals(path, "/login", StringComparison.OrdinalIgnoreCase))
+            {
+                return "~/";
+            }
+
+            return candidate;
+        }
 
         IActionResult RedirectToPageLogin()
         {

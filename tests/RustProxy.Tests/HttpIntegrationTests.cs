@@ -27,10 +27,33 @@ public sealed class HttpIntegrationTests
         using var anonymous = await client.GetAsync("/import");
         anonymous.StatusCode.Should().Be(HttpStatusCode.Redirect);
         anonymous.Headers.Location!.AbsolutePath.Should().Be("/login");
-        using var login = await SignInAsync(client, AdministratorPassword);
+        using var login = await SignInAsync(client, AdministratorPassword, "/import");
         login.Headers.Location!.OriginalString.Should().Be("/import");
         using var authenticated = await client.GetAsync("/import");
         authenticated.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [TestMethod]
+    public async Task RemoteHttpLoginPersistsSessionAndAvoidsLoginRedirectLoop()
+    {
+        using var workspace = new TestWorkspace();
+        await using var factory = CreateFactory(workspace.Root);
+        using var client = CreateClient(factory, "http://192.168.1.50:5086");
+
+        using var anonymous = await client.GetAsync("/import");
+        anonymous.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        anonymous.Headers.Location!.AbsolutePath.Should().Be("/login");
+
+        using var login = await SignInAsync(client, AdministratorPassword, "/import");
+        login.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        login.Headers.Location!.OriginalString.Should().Be("/import");
+
+        using var authenticated = await client.GetAsync("/import");
+        authenticated.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var loopSafeLogin = await SignInAsync(client, AdministratorPassword, "/login?ReturnUrl=%2F");
+        loopSafeLogin.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        loopSafeLogin.Headers.Location!.OriginalString.Should().Be("/");
     }
 
     [TestMethod]
@@ -121,20 +144,32 @@ public sealed class HttpIntegrationTests
             builder.UseContentRoot(root);
         });
 
-    private static async Task<HttpResponseMessage> SignInAsync(HttpClient client, string password)
+    private static async Task<HttpResponseMessage> SignInAsync(HttpClient client, string password, string? returnUrl = null)
     {
         var html = await client.GetStringAsync("/login");
         var token = System.Text.RegularExpressions.Regex.Match(html, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""");
         token.Success.Should().BeTrue();
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        var fields = new Dictionary<string, string>
         {
             ["username"] = "admin",
             ["password"] = password,
             ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token.Groups[1].Value)
-        });
+        };
+        if (returnUrl is not null)
+        {
+            fields["returnUrl"] = returnUrl;
+        }
+
+        using var form = new FormUrlEncodedContent(fields);
         return await client.PostAsync("/account/login", form);
     }
 
-    private static HttpClient CreateClient(WebApplicationFactory<global::Program> factory) => factory.CreateClient(new WebApplicationFactoryClientOptions
-    { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+    private static HttpClient CreateClient(WebApplicationFactory<global::Program> factory, string baseAddress = "https://localhost")
+    {
+        return factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri(baseAddress),
+            AllowAutoRedirect = false
+        });
+    }
 }

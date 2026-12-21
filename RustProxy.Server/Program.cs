@@ -4,6 +4,7 @@ using RustProxy.Server.Components;
 using RustProxy.Server.Services;
 using SqlSugar;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using RustProxy.Server.Security;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,15 +21,22 @@ builder.Services.AddSingleton(packageLimits);
 builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<AdministratorAccess>();
 builder.Services.AddMemoryCache();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+});
 builder.Services.AddAuthentication(AdministratorAccess.SchemeName)
     .AddCookie(AdministratorAccess.SchemeName, options =>
     {
         options.LoginPath = "/login";
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         options.Events.OnValidatePrincipal = context =>
         {
             var access = context.HttpContext.RequestServices.GetRequiredService<AdministratorAccess>();
-            if (context.Principal is null || !AdministratorAccess.AllowsLogin(context.HttpContext) || !access.IsAuthorized(context.Principal))
+            if (context.Principal is null || !access.IsAuthorized(context.Principal))
             {
                 context.RejectPrincipal();
             }
@@ -53,6 +61,7 @@ builder.Services.AddSingleton<PackageCatalog>();
 
 var app = builder.Build();
 app.Services.GetRequiredService<AdministratorAccess>().Initialize();
+app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);

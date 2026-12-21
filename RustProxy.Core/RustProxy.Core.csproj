@@ -10,7 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="SharpCompress" Version="0.50.12" />
-    <PackageReference Include="Tomlyn" Version="2.11.1" />
+    <PackageReference Include="Tomlyn" Version="2.11.6" />
   </ItemGroup>
 
 </Project>
